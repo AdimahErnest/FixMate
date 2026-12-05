@@ -30,12 +30,12 @@ class GlassPanel extends StatelessWidget {
           decoration: BoxDecoration(
             color: isDark
                 ? Colors.white.withValues(alpha: .075)
-                : Colors.white.withValues(alpha: .58),
+                : FixMateTheme.lightGlass,
             borderRadius: borderRadius,
             border: Border.all(
               color: isDark
                   ? Colors.white.withValues(alpha: .14)
-                  : Colors.white.withValues(alpha: .8),
+                  : FixMateTheme.lightGlassBorder,
             ),
           ),
           child: Padding(padding: padding, child: child),

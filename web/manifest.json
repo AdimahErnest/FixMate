@@ -1,11 +1,11 @@
 {
-    "name": "fixmate",
-    "short_name": "fixmate",
+    "name": "FixMate",
+    "short_name": "FixMate",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#101010",
+    "theme_color": "#8F6E32",
+    "description": "FixMate technician and supplier marketplace for Cameroon.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

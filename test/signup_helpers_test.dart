@@ -74,16 +74,19 @@ void main() {
       );
       expect(isStrongSignupPassword('Customers1'), isTrue);
       expect(validateSignupPassword(
-        password: 'password',
+        password: 'Password1',
         confirmPassword: 'Customers1',
       ), 'Passwords do not match.');
-      expect(isStrongSignupPassword('lowercase'), isTrue);
-      expect(isStrongSignupPassword('12345678'), isTrue);
-      expect(isStrongSignupPassword('Abcdefgh'), isTrue);
+      expect(isStrongSignupPassword('lowercase'), isFalse);
+      expect(isStrongSignupPassword('12345678'), isFalse);
+      expect(isStrongSignupPassword('Abcdefgh'), isFalse);
+      expect(validateStrongSignupPassword('abcdefghij'), 'Add at least one uppercase letter.');
+      expect(validateStrongSignupPassword('ABCDEFGHIJ'), 'Add at least one lowercase letter.');
+      expect(validateStrongSignupPassword('Abcdefghi'), 'Add at least one number.');
       expect(isStrongSignupPassword('1234567'), isFalse);
       expect(validateSignupPassword(
-        password: 'password',
-        confirmPassword: 'password',
+        password: 'Password1',
+        confirmPassword: 'Password1',
       ), isNull);
     });
   });

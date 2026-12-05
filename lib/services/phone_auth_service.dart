@@ -4,48 +4,10 @@ import 'package:http/http.dart' as http;
 class PhoneAuthService {
   const PhoneAuthService();
 
-  static const _apiUrl = String.fromEnvironment('FIXMATE_API_URL');
-
-  Future<void> sendWhatsappSignupCode({required String phone}) async {
-    final baseUrl = _baseUrl;
-    await _post(Uri.parse('$baseUrl/api/auth/signup/whatsapp/send'), {
-      'phone': phone,
-    });
-  }
-
-  Future<PhoneSignupSession> verifyWhatsappSignupCode({
-    required String phone,
-    required String email,
-    required String password,
-    required String code,
-    required String role,
-    required String fullName,
-    required String region,
-    required String town,
-    List<String>? services,
-    List<String>? categories,
-    String? additionalPhone,
-  }) async {
-    final payload = await _post(Uri.parse('$_baseUrl/api/auth/signup/whatsapp/verify'), {
-      'phone': phone,
-      'email': email,
-      'password': password,
-      'code': code,
-      'role': role,
-      'fullName': fullName,
-      'region': region,
-      'town': town,
-      'services': services,
-      'categories': categories,
-      'additionalPhone': additionalPhone,
-    });
-    if (payload['refreshToken'] is! String) {
-      throw const PhoneAuthException(
-        'Could not complete signup. Please try again.',
-      );
-    }
-    return PhoneSignupSession(refreshToken: payload['refreshToken'] as String);
-  }
+  static const _apiUrl = String.fromEnvironment(
+    'FIXMATE_API_URL',
+    defaultValue: 'http://localhost:3000',
+  );
 
   Future<String> signIn({
     required String phone,

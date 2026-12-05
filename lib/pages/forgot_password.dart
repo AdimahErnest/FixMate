@@ -115,8 +115,9 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
       showMessage(t('Please enter the code from your email.'));
       return;
     }
-    if (!isStrongSignupPassword(newPassword)) {
-      showMessage(t('Use at least 8 characters.'));
+    final passwordError = validateStrongSignupPassword(newPassword);
+    if (passwordError != null) {
+      showMessage(t(passwordError));
       return;
     }
     if (newPassword != confirmController.text) {

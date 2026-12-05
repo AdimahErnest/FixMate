@@ -1,0 +1,10 @@
+node_modules
+build
+.git
+.github
+android
+ios
+lib
+test
+scripts
+*.log

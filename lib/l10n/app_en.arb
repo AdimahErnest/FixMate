@@ -1,0 +1,17 @@
+{
+  "appTitle": "FixMate",
+  "welcome": "Welcome to FixMate",
+  "trustedMarketplace": "Your trusted technician marketplace",
+  "login": "Login",
+  "logout": "Logout",
+  "retry": "Retry",
+  "pageUnavailable": "The requested page could not be found.",
+  "goToStart": "Go to start",
+  "cart": "Cart",
+  "checkout": "Checkout",
+  "orderPlaced": "Order placed! Thank you.",
+  "paymentFailed": "Payment failed. No payment was confirmed.",
+  "paymentPending": "Payment is still pending.",
+  "companyVerificationRequired": "We could not check your company approval. Access stays limited until verification status can be confirmed.",
+  "missingConfiguration": "Missing application configuration"
+}

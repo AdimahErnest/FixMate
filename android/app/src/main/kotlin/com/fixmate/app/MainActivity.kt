@@ -1,4 +1,4 @@
-package com.example.fixmate
+package com.fixmate.app
 
 import io.flutter.embedding.android.FlutterActivity
 

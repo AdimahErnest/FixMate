@@ -170,7 +170,7 @@ class HomePage extends StatelessWidget {
                           ),
                         ),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.white,
+                          backgroundColor: FixMateTheme.lightSurface,
                           foregroundColor: FixMateTheme.darkGold,
                           minimumSize: const Size(48, 54),
                         ),

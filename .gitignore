@@ -34,12 +34,21 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
+/node_modules/
+node_modules.corrupt-*
 
 # Symbolication related
 app.*.symbols
 
 # Obfuscation related
 app.*.map.json
+
+# Signing secrets and local dependency repairs
+/android/key.properties
+/android/keystores/
+*.jks
+*.keystore
+node_modules.corrupt-*
 
 # Android Studio will place build artifacts here
 /android/app/debug

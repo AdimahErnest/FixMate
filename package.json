@@ -9,7 +9,9 @@
   },
   "scripts": {
     "start": "node server.js",
-    "test": "node --test"
+    "test": "node --test server.test.js scripts/staging-smoke.test.js",
+    "verification:check": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-verification-config.ps1",
+    "release:check": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-release.ps1"
   },
   "keywords": [],
   "author": "",

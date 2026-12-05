@@ -5,10 +5,12 @@ class FixMateTheme {
   static const Color gold = Color(0xFFB18B42);
   static const Color buttonGold = Color(0xFF8F6E32);
   static const Color darkGold = Color(0xFF805B18);
-  static const Color lightBackground = Color(0xFFF6F0EE);
-  static const Color lightBackgroundEnd = Color(0xFFECE5E2);
-  static const Color lightSurface = Color(0xFFFFFBF8);
-  static const Color lightBorder = Color(0xFFE4D6D2);
+  static const Color lightBackground = Color(0xFFF0E2C8);
+  static const Color lightBackgroundEnd = Color(0xFFE2CFAD);
+  static const Color lightSurface = Color(0xFFF8F1E5);
+  static const Color lightBorder = Color(0xFFD9C6A7);
+  static const Color lightGlass = Color(0x99F5EBD9);
+  static const Color lightGlassBorder = Color(0xCCFFF8EC);
   static const Color darkBackground = Color(0xFF101010);
   static const Color darkBackgroundEnd = Color(0xFF101010);
   static const Color darkCard = Color(0xFF1B1B1B);

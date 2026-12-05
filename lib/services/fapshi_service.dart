@@ -3,7 +3,10 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class FapshiService {
-  static const _apiUrl = String.fromEnvironment('FIXMATE_API_URL');
+  static const _apiUrl = String.fromEnvironment(
+    'FIXMATE_API_URL',
+    defaultValue: 'http://localhost:3000',
+  );
 
   Future<PaymentCheckout> createSubscriptionCheckout(String plan) async {
     final payload = await _post('/api/subscriptions/checkout', {'plan': plan});

@@ -5,10 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'controllers/cart_controller.dart';
+export 'controllers/cart_controller.dart' show CartItem;
+import 'services/app_telemetry.dart';
 import 'services/phone_auth_service.dart';
 import 'widgets/signup_helpers.dart';
 
-final supabase = Supabase.instance.client;
+SupabaseClient get supabase => Supabase.instance.client;
 
 String productImageMimeType(XFile image) {
   final extension = image.name.split('.').last.toLowerCase();
@@ -27,8 +30,7 @@ String verificationDocumentMimeType({
   final extension = fileName.split('.').last.toLowerCase();
   final hasSignature = switch (extension) {
     'pdf' =>
-      bytes.length >= 5 &&
-          String.fromCharCodes(bytes.take(5)) == '%PDF-',
+      bytes.length >= 5 && String.fromCharCodes(bytes.take(5)) == '%PDF-',
     'jpg' || 'jpeg' =>
       bytes.length >= 3 &&
           bytes[0] == 0xff &&
@@ -76,12 +78,16 @@ class AccountSuspendedException implements Exception {
 }
 
 class AppState extends ChangeNotifier {
+  AppState({CartController? cartController})
+    : cart = cartController ?? CartController();
+
+  final CartController cart;
   ThemeMode themeMode = ThemeMode.light;
   String language = 'English';
   String userRole = '';
   bool loggedIn = false;
   String loginIdentifier = '';
-  List<CartItem> cartItems = [];
+  List<CartItem> get cartItems => cart.items;
   List<Product> products = kReleaseMode
       ? <Product>[]
       : List<Product>.from(shopProducts);
@@ -215,7 +221,9 @@ class AppState extends ChangeNotifier {
           ? (kReleaseMode
                 ? []
                 : technicians
-                      .map((technician) => technician.copyWith(certified: false))
+                      .map(
+                        (technician) => technician.copyWith(certified: false),
+                      )
                       .toList())
           : liveTechnicians;
     } catch (e) {
@@ -388,8 +396,9 @@ class AppState extends ChangeNotifier {
       )) {
         final row = {
           ...sourceRow,
-          'supplier_certified':
-              verifiedSupplierIds.contains(sourceRow['supplier_id']),
+          'supplier_certified': verifiedSupplierIds.contains(
+            sourceRow['supplier_id'],
+          ),
         };
         final category = (row['category'] as String?) ?? '';
         loaded.add(
@@ -794,17 +803,17 @@ class AppState extends ChangeNotifier {
       (await supabase.rpc('admin_list_accounts')).cast<Map<String, dynamic>>();
 
   Future<List<Map<String, dynamic>>> adminLoadBusinessVerifications() async =>
-      (await supabase.rpc('admin_list_business_verifications'))
-          .cast<Map<String, dynamic>>();
+      (await supabase.rpc(
+        'admin_list_business_verifications',
+      )).cast<Map<String, dynamic>>();
 
   Future<List<Map<String, dynamic>>>
-  adminLoadBusinessVerificationAudit() async =>
-      (await supabase.rpc('admin_list_business_verification_audit'))
-          .cast<Map<String, dynamic>>();
+  adminLoadBusinessVerificationAudit() async => (await supabase.rpc(
+    'admin_list_business_verification_audit',
+  )).cast<Map<String, dynamic>>();
 
   Future<String> adminCreateVerificationDocumentUrl(String path) async =>
-      (await _createAuditedVerificationDocumentUrl(path))
-          .toString();
+      (await _createAuditedVerificationDocumentUrl(path)).toString();
 
   Future<String> _createAuditedVerificationDocumentUrl(String path) async {
     await supabase.rpc(
@@ -823,11 +832,7 @@ class AppState extends ChangeNotifier {
   }) async {
     await supabase.rpc(
       'admin_review_business_verification',
-      params: {
-        'p_user_id': userId,
-        'p_decision': decision,
-        'p_note': note,
-      },
+      params: {'p_user_id': userId, 'p_decision': decision, 'p_note': note},
     );
   }
 
@@ -1207,8 +1212,7 @@ class AppState extends ChangeNotifier {
                   upsert: true,
                 ),
               );
-          final previousPath =
-              businessVerificationDocuments[file.documentKey];
+          final previousPath = businessVerificationDocuments[file.documentKey];
           await supabase.from('business_verification_documents').upsert({
             'user_id': userId,
             'document_key': file.documentKey,
@@ -1224,9 +1228,9 @@ class AppState extends ChangeNotifier {
           );
           if (previousPath != null && previousPath != path) {
             try {
-              await supabase.storage
-                  .from('business-verification')
-                  .remove([previousPath]);
+              await supabase.storage.from('business-verification').remove([
+                previousPath,
+              ]);
             } catch (e) {
               debugPrint('Old verification file cleanup failed: $e');
             }
@@ -1241,9 +1245,7 @@ class AppState extends ChangeNotifier {
       }
       await supabase.rpc(
         'submit_business_verification',
-        params: {
-          'p_tax_identification_number': taxIdentificationNumber,
-        },
+        params: {'p_tax_identification_number': taxIdentificationNumber},
       );
       await loadBusinessVerification();
       return true;
@@ -1300,7 +1302,6 @@ class AppState extends ChangeNotifier {
       subscriptionLoading = false;
       notifyListeners();
     }
-
   }
 
   Future<void> loadProfileRating() async {
@@ -1472,10 +1473,7 @@ class AppState extends ChangeNotifier {
       if (normalizedAdditionalPhone.isNotEmpty)
         'additional_phone': normalizedAdditionalPhone,
     };
-    _pendingSignup = {
-      ...details,
-      'verification_method': verificationMethod,
-    };
+    _pendingSignup = {...details, 'verification_method': verificationMethod};
 
     try {
       if (verificationMethod == 'email') {
@@ -1512,19 +1510,14 @@ class AppState extends ChangeNotifier {
         }
         return true;
       }
-      if (verificationMethod == 'whatsapp' && phone != null) {
-        await const PhoneAuthService().sendWhatsappSignupCode(phone: phone);
-        return true; 
-      }
+
       _pendingSignup = null;
       authError = 'Please choose a valid verification method.';
       return false;
     } catch (e) {
       _pendingSignup = null;
       debugPrint('Signup verification request failed: $e');
-      authError = e is PhoneAuthException
-          ? e.message
-          : _friendlyAuthError(e);
+      authError = e is PhoneAuthException ? e.message : _friendlyAuthError(e);
       return false;
     }
   }
@@ -1546,24 +1539,11 @@ class AppState extends ChangeNotifier {
           type: OtpType.signup,
         );
         user = response.user;
-      } else if (details['verification_method'] == 'whatsapp') {
-        final session = await const PhoneAuthService()
-            .verifyWhatsappSignupCode(
-              phone: details['phone'] as String,
-              email: details['email'] as String,
-              password: details['password'] as String,
-              code: code,
-              role: details['role'] as String,
-              fullName: details['full_name'] as String,
-              region: (details['region'] as String?) ?? '',
-              town: (details['town'] as String?) ?? '',
-              services: details['services'] as List<String>?,
-              categories: details['categories'] as List<String>?,
-              additionalPhone: details['additional_phone'] as String?,
-            );
-        final response = await supabase.auth.setSession(session.refreshToken);
-        user = response.user;
+      } else {
+        authError = 'Please restart signup and choose email verification.';
+        return false;
       }
+
       if (user == null) {
         authError = 'Could not verify the code. Please try again.';
         return false;
@@ -1596,10 +1576,6 @@ class AppState extends ChangeNotifier {
           type: OtpType.signup,
           email: details['email'] as String,
         );
-      } else if (details['verification_method'] == 'whatsapp') {
-        await const PhoneAuthService().sendWhatsappSignupCode(
-          phone: details['phone'] as String,
-        );
       } else {
         authError = 'Please restart signup and choose a verification method.';
         return false;
@@ -1607,9 +1583,7 @@ class AppState extends ChangeNotifier {
       return true;
     } catch (e) {
       debugPrint('Resend signup verification failed: $e');
-      authError = e is PhoneAuthException
-          ? e.message
-          : _friendlyAuthError(e);
+      authError = e is PhoneAuthException ? e.message : _friendlyAuthError(e);
       return false;
     }
   }
@@ -1675,7 +1649,7 @@ class AppState extends ChangeNotifier {
     userRole = '';
     loggedIn = false;
     loginIdentifier = '';
-    cartItems.clear();
+    cart.clear();
     profileName = 'FixMate User';
     profileEmail = 'example@gmail.com';
     profilePhone = '+237 6XX XXX XXX';
@@ -1858,16 +1832,17 @@ class AppState extends ChangeNotifier {
       'First name': 'Prénom',
       'Last name': 'Nom',
       'Confirm password': 'Confirmer le mot de passe',
-        'At least 8 characters.': 'Au moins 8 caractères.',
-        'Choose a password with at least 8 characters.':
+      'At least 8 characters.': 'Au moins 8 caractères.',
+      'Choose a password with at least 8 characters.':
           'Choisissez un mot de passe de 8 caractères minimum.',
-        'Use at least 8 characters.': 'Utilisez au moins 8 caractères.',
+      'Use at least 8 characters.': 'Utilisez au moins 8 caractères.',
       'Verify account with': 'Vérifier le compte avec',
       'Email code': 'Code par e-mail',
-      'WhatsApp code': 'Code WhatsApp',
+
       'Verify your account': 'Vérifiez votre compte',
       'Enter your verification code': 'Entrez votre code de vérification',
-      'We sent a six-digit code to': 'Nous avons envoyé un code à six chiffres à',
+      'We sent a six-digit code to':
+          'Nous avons envoyé un code à six chiffres à',
       'If you do not receive it, check the address or number and try again.':
           'Si vous ne le recevez pas, vérifiez l’adresse ou le numéro et réessayez.',
       '6-digit verification code': 'Code de vérification à 6 chiffres',
@@ -2256,10 +2231,7 @@ class AppState extends ChangeNotifier {
           'Un compte avec cet e-mail existe déjà.',
       'An account with this email or phone number already exists.':
           'Un compte avec cet e-mail ou ce numéro existe déjà.',
-      'The WhatsApp code is invalid or has expired.':
-          'Le code WhatsApp est invalide ou a expiré.',
-      'Could not send a WhatsApp code. Check the number and try again.':
-          'Impossible d’envoyer un code WhatsApp. Vérifiez le numéro et réessayez.',
+
       'Wait a minute before requesting another code.':
           'Attendez une minute avant de demander un autre code.',
       'Could not complete signup. Please try again.':
@@ -2268,7 +2240,7 @@ class AppState extends ChangeNotifier {
           'L’inscription a expiré. Veuillez recommencer.',
       'Email verification is not enabled. Please contact support.':
           'La vérification par e-mail n’est pas activée. Contactez le support.',
-        'Password must be at least 8 characters.':
+      'Password must be at least 8 characters.':
           'Le mot de passe doit comporter au moins 8 caractères.',
       'Password is too weak. Use at least 6 characters.':
           'Mot de passe trop faible. Utilisez au moins 6 caractères.',
@@ -2347,7 +2319,7 @@ class AppState extends ChangeNotifier {
     userRole = '';
     loggedIn = false;
     loginIdentifier = '';
-    cartItems.clear();
+    cart.clear();
     SharedPreferences.getInstance().then((prefs) async {
       await prefs.remove('userRole');
       await prefs.remove('loginIdentifier');
@@ -2355,9 +2327,8 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  int get cartCount => cartItems.fold(0, (sum, item) => sum + item.quantity);
-  double get cartTotal =>
-      cartItems.fold(0, (sum, item) => sum + (item.price * item.quantity));
+  int get cartCount => cart.count;
+  double get cartTotal => cart.total;
 
   void completePurchase() {
     if (cartItems.isEmpty) return;
@@ -2367,7 +2338,7 @@ class AppState extends ChangeNotifier {
       );
     }
     activities.add('Purchased ${cartItems.length} product(s)');
-    cartItems.clear();
+    cart.clear();
     notifyListeners();
   }
 
@@ -2417,24 +2388,17 @@ class AppState extends ChangeNotifier {
 
   void recordActivity(String activity) {
     activities.add(activity);
+    AppTelemetry.logEvent('app_activity', {'activity': activity});
     notifyListeners();
   }
 
   void addToCart(Product product) {
-    final key = product.id ?? product.name;
-    final index = cartItems.indexWhere((item) => item.key == key);
-    if (index >= 0) {
-      cartItems[index].quantity++;
-    } else {
-      cartItems.add(
-        CartItem(
-          productId: product.id,
-          name: product.name,
-          price: product.price,
-          supplierName: product.supplierName,
-        ),
-      );
-    }
+    cart.add(
+      productId: product.id,
+      name: product.name,
+      price: product.price,
+      supplierName: product.supplierName,
+    );
     activities.add(
       'Added ${product.name} from ${product.supplierName} to cart',
     );
@@ -2442,32 +2406,22 @@ class AppState extends ChangeNotifier {
   }
 
   void removeFromCart(String key) {
-    cartItems.removeWhere((item) => item.key == key);
+    cart.remove(key);
     notifyListeners();
   }
 
   void increaseQuantity(String key) {
-    final index = cartItems.indexWhere((item) => item.key == key);
-    if (index < 0) return;
-    cartItems[index].quantity++;
+    cart.increase(key);
     notifyListeners();
   }
 
   void decreaseQuantity(String key) {
-    final index = cartItems.indexWhere((item) => item.key == key);
-    if (index < 0) return;
-    if (cartItems[index].quantity > 1) {
-      cartItems[index].quantity--;
-    } else {
-      cartItems.removeAt(index);
-    }
+    cart.decrease(key);
     notifyListeners();
   }
 
   void restoreCartItem(CartItem item, int index) {
-    if (cartItems.any((existing) => existing.key == item.key)) return;
-    final position = index > cartItems.length ? cartItems.length : index;
-    cartItems.insert(position, item);
+    cart.restore(item, index);
     notifyListeners();
   }
 }
@@ -2489,25 +2443,6 @@ class VerificationDocumentFile {
 }
 
 enum VerificationUploadState { uploading, uploaded, failed }
-
-class CartItem {
-  final String? productId;
-  final String name;
-  final double price;
-  final String supplierName;
-  int quantity;
-
-  CartItem({
-    this.productId,
-    required this.name,
-    required this.price,
-    required this.supplierName,
-    this.quantity = 1,
-  });
-
-  // Unique identity in the cart: two suppliers can sell a product with the same name
-  String get key => productId ?? name;
-}
 
 class Product {
   final String? id;
@@ -2594,16 +2529,15 @@ class BusinessVerificationHistoryEntry {
     required this.createdAt,
   });
 
-  factory BusinessVerificationHistoryEntry.fromRow(
-    Map<String, dynamic> row,
-  ) => BusinessVerificationHistoryEntry(
-    id: row['id'] as String,
-    eventType: row['event_type'] as String,
-    note: row['note'] as String?,
-    createdAt:
-        DateTime.tryParse('${row['created_at']}')?.toLocal() ??
-        DateTime.now(),
-  );
+  factory BusinessVerificationHistoryEntry.fromRow(Map<String, dynamic> row) =>
+      BusinessVerificationHistoryEntry(
+        id: row['id'] as String,
+        eventType: row['event_type'] as String,
+        note: row['note'] as String?,
+        createdAt:
+            DateTime.tryParse('${row['created_at']}')?.toLocal() ??
+            DateTime.now(),
+      );
 }
 
 const List<String> productCategories = [

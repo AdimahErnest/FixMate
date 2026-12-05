@@ -7,7 +7,7 @@ import '../theme.dart';
 import '../utils.dart';
 import 'common.dart';
 
-enum SignupVerificationMethod { email, whatsapp }
+enum SignupVerificationMethod { email }
 
 bool isValidSignupEmail(String email) =>
     RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.trim());
@@ -64,8 +64,9 @@ String? validateSignupPassword({
   required String password,
   required String confirmPassword,
 }) {
-  if (!isStrongSignupPassword(password)) {
-    return 'Use at least 8 characters.';
+  final passwordError = validateStrongSignupPassword(password);
+  if (passwordError != null) {
+    return passwordError;
   }
   if (password != confirmPassword) {
     return 'Passwords do not match.';
@@ -74,7 +75,26 @@ String? validateSignupPassword({
 }
 
 bool isStrongSignupPassword(String password) {
-  return password.length >= 8;
+  return password.length >= 8 &&
+      password.contains(RegExp(r'[A-Z]')) &&
+      password.contains(RegExp(r'[a-z]')) &&
+      password.contains(RegExp(r'[0-9]'));
+}
+
+String? validateStrongSignupPassword(String password) {
+  if (password.length < 8) {
+    return 'Use at least 8 characters.';
+  }
+  if (!password.contains(RegExp(r'[A-Z]'))) {
+    return 'Add at least one uppercase letter.';
+  }
+  if (!password.contains(RegExp(r'[a-z]'))) {
+    return 'Add at least one lowercase letter.';
+  }
+  if (!password.contains(RegExp(r'[0-9]'))) {
+    return 'Add at least one number.';
+  }
+  return null;
 }
 
 String? validateSignupLocation({
@@ -506,11 +526,7 @@ class SignupVerificationSelector extends StatelessWidget {
                 title: Text(t('Email code')),
                 value: SignupVerificationMethod.email,
               ),
-              RadioListTile<SignupVerificationMethod>(
-                contentPadding: EdgeInsets.zero,
-                title: Text(t('WhatsApp code')),
-                value: SignupVerificationMethod.whatsapp,
-              ),
+
             ],
           ),
         ),

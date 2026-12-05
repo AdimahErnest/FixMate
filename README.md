@@ -7,7 +7,10 @@ FixMate is a Flutter marketplace for customers, technicians, and suppliers. Auth
 Install Flutter dependencies, then run the Flutter app as usual. To enable phone sign-in and subscription checkout, build or run it with the URL of the deployed FixMate API:
 
 ```sh
-flutter run --dart-define=FIXMATE_API_URL=https://api.example.com
+flutter run \
+  --dart-define=FIXMATE_SUPABASE_URL=https://your-project.supabase.co \
+  --dart-define=FIXMATE_SUPABASE_PUBLISHABLE_KEY=your-publishable-key \
+  --dart-define=FIXMATE_API_URL=https://api.example.com
 ```
 
 Email/password sign-in continues to use Supabase directly. Phone/password sign-in uses the API to resolve a unique Cameroon phone number to its account; Supabase still verifies the password and issues the user's normal session.
@@ -24,7 +27,10 @@ On a Mac with Flutter and Xcode installed:
 
    ```sh
    flutter pub get
-   flutter run -d <device-id> --dart-define=FIXMATE_API_URL=https://your-deployed-api.example.com
+   flutter run -d <device-id> \
+     --dart-define=FIXMATE_SUPABASE_URL=https://your-project.supabase.co \
+     --dart-define=FIXMATE_SUPABASE_PUBLISHABLE_KEY=your-publishable-key \
+     --dart-define=FIXMATE_API_URL=https://your-deployed-api.example.com
    ```
 
 4. To build a signed release archive for distribution, use Xcode's **Product → Archive**. For an unsigned release build to inspect or archive with Xcode later:
@@ -93,11 +99,11 @@ Suppliers can post and edit product details, stock, listing visibility, and up t
 
 Customers and suppliers receive in-app notifications when a product order is paid or its fulfillment status changes. Enable `user_notifications` in Supabase Realtime if it is not already added by the marketplace-management migration. Admin accounts can review/hide product listings, resolve reports, and suspend or restore accounts from the Admin dashboard. Suspension also blocks future Supabase authentication/refresh; an access token already issued to a signed-in session can remain valid until its normal expiry.
 
-Signup requires a syntactically valid email, a valid Cameroon phone number, and a password of at least eight characters containing uppercase, lowercase, and numeric characters. The app offers email OTP verification through Supabase or WhatsApp OTP verification through Twilio Verify. An email can only be confirmed as deliverable and controlled by the user by successfully verifying the code; syntax checks alone cannot determine whether a mailbox exists. With WhatsApp selected, the required email remains unverified until the user separately confirms it. A database unique index prevents normalized phone numbers from being reused.
+Signup requires a syntactically valid email, a valid Cameroon phone number, and a password of at least eight characters containing uppercase, lowercase, and numeric characters. The app offers email OTP verification through Supabase. An email can only be confirmed as deliverable and controlled by the user by successfully verifying the code; syntax checks alone cannot determine whether a mailbox exists. A database unique index prevents normalized phone numbers from being reused.
 
 For email signup, enable email confirmations in Supabase Auth, configure the confirmation email template to display `{{ .Token }}`, and set the OTP length to six digits. Configure Supabase Auth's password policy to require at least 8 characters, uppercase, lowercase, and digits so API clients cannot bypass the app's password checks. Use a working SMTP provider and appropriate OTP expiry and rate limits.
 
-For WhatsApp signup, enable Supabase phone authentication and deploy the API with `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_VERIFY_SERVICE_SID` set as server-only secrets. Supabase phone SMS delivery is not used: Twilio Verify delivers and checks the WhatsApp code. The Twilio Verify service must have WhatsApp enabled and be approved/configured for the regions where it will be used. Never include these credentials in the Flutter app or commit real values. The API verifies the OTP before creating an account, marks only the phone as confirmed, then returns the normal Supabase session. The app also applies a per-process one-code-per-minute send cooldown; configure provider-side limits for distributed deployments.
+Phone signup verification channels are disabled. Supabase email OTP is the supported signup verification method.
 
 Password recovery sends a generic response to avoid confirming whether an email is registered, requires a numeric recovery token and a strong new password, and applies a client-side resend cooldown. Configure the Supabase recovery email template to include the OTP token (`{{ .Token }}`), set an appropriate token expiry and rate limits in Supabase Auth, and ensure the project has a working SMTP provider. Recovery verification does not end an existing app session for an invalid code; after successful verification the recovery session is signed out so the user must log in with the new password.
 

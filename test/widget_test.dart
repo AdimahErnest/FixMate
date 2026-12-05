@@ -14,7 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 void main() {
-  test('light theme uses a warm blush gradient with creamy cards', () {
+  test('light theme uses a rich beige gradient with creamy cards', () {
     expect(FixMateTheme.lightTheme.scaffoldBackgroundColor, Colors.transparent);
     expect(FixMateTheme.backgroundGradient(Brightness.light).colors, [
       FixMateTheme.lightBackground,

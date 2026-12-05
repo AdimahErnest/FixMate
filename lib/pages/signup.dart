@@ -48,8 +48,9 @@ Map<String, String> _contactErrors({
 
 Map<String, String> _passwordErrors(String password, String confirmPassword) {
   final errors = <String, String>{};
-  if (!isStrongSignupPassword(password)) {
-    errors['password'] = 'Use at least 8 characters.';
+  final passwordError = validateStrongSignupPassword(password);
+  if (passwordError != null) {
+    errors['password'] = passwordError;
   } else if (password != confirmPassword) {
     errors['confirmPassword'] = 'Passwords do not match.';
   }

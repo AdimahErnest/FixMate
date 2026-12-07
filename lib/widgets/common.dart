@@ -48,10 +48,7 @@ class GlassPanel extends StatelessWidget {
 class FixMateLogo extends StatelessWidget {
   final double size;
 
-  const FixMateLogo({
-    super.key,
-    this.size = 80,
-  });
+  const FixMateLogo({super.key, this.size = 80});
 
   @override
   Widget build(BuildContext context) {
@@ -61,16 +58,11 @@ class FixMateLogo extends StatelessWidget {
       height: size,
       fit: BoxFit.contain,
       errorBuilder: (_, _, _) {
-        return Icon(
-          Icons.handyman,
-          size: size * .7,
-          color: FixMateTheme.gold,
-        );
+        return Icon(Icons.handyman, size: size * .7, color: FixMateTheme.gold);
       },
     );
   }
 }
-
 
 class LanguageButton extends StatelessWidget {
   const LanguageButton({super.key});
@@ -82,9 +74,7 @@ class LanguageButton extends StatelessWidget {
     return TextButton(
       onPressed: state.toggleLanguage,
       child: Text(
-        state.language == 'English'
-            ? 'EN | FR'
-            : 'FR | EN',
+        state.language == 'English' ? 'EN | FR' : 'FR | EN',
         style: const TextStyle(
           color: FixMateTheme.gold,
           fontWeight: FontWeight.bold,
@@ -94,7 +84,6 @@ class LanguageButton extends StatelessWidget {
   }
 }
 
-
 class ThemeButton extends StatelessWidget {
   const ThemeButton({super.key});
 
@@ -103,19 +92,12 @@ class ThemeButton extends StatelessWidget {
     final state = context.watch<AppState>();
     final t = state.tr;
 
-    final isDark =
-        state.themeMode == ThemeMode.dark;
+    final isDark = state.themeMode == ThemeMode.dark;
 
     return IconButton(
       onPressed: state.toggleTheme,
-      tooltip: isDark
-          ? t('Light mode')
-          : t('Dark mode'),
-      icon: Icon(
-        isDark
-            ? Icons.light_mode
-            : Icons.dark_mode,
-      ),
+      tooltip: isDark ? t('Light mode') : t('Dark mode'),
+      icon: Icon(isDark ? Icons.light_mode : Icons.dark_mode),
     );
   }
 }
@@ -148,19 +130,14 @@ class RoleCard extends StatelessWidget {
               GlassPanel(
                 borderRadius: BorderRadius.circular(20),
                 padding: const EdgeInsets.all(13),
-                child: Icon(
-                  icon,
-                  color: FixMateTheme.gold,
-                  size: 28,
-                ),
+                child: Icon(icon, color: FixMateTheme.gold, size: 28),
               ),
 
               const SizedBox(width: 16),
 
               Expanded(
                 child: Column(
-                  crossAxisAlignment:
-                      CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       title,
@@ -177,10 +154,7 @@ class RoleCard extends StatelessWidget {
                 ),
               ),
 
-              const Icon(
-                Icons.arrow_forward_ios,
-                size: 17,
-              ),
+              const Icon(Icons.arrow_forward_ios, size: 17),
             ],
           ),
         ),
@@ -240,8 +214,8 @@ class _FixMateAppBarState extends State<FixMateAppBar> {
               controller: controller,
               autofocus: true,
               textInputAction: TextInputAction.search,
-              onChanged: (value) => widget.onSearchChanged
-                  ?.call(normalizeSearch(value.trim())),
+              onChanged: (value) =>
+                  widget.onSearchChanged?.call(normalizeSearch(value.trim())),
               decoration: InputDecoration(
                 hintText: widget.suggestions.isEmpty
                     ? t('Search...')
@@ -270,13 +244,10 @@ class CertifiedBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Tooltip(
-      message: 'Certified',
-      child: Icon(
-        Icons.verified,
-        color: Colors.blue,
-        size: 23,
-      ),
+    final t = context.watch<AppState>().tr;
+    return Tooltip(
+      message: t('Certified'),
+      child: Icon(Icons.verified, color: Colors.blue, size: 23),
     );
   }
 }

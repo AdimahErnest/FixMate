@@ -60,7 +60,9 @@ class _LoginPageState extends State<LoginPage> {
         MaterialPageRoute(builder: (_) => const MainNavigation()),
       );
     } else {
-      messenger.showSnackBar(SnackBar(content: Text(t(state.authError))));
+      messenger.showSnackBar(
+        SnackBar(content: Text(state.trError(state.authError))),
+      );
     }
   }
 

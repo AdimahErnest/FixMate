@@ -101,7 +101,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     showMessage(
       ok
           ? t('If an account exists for this email, a code has been sent.')
-          : t(state.authError),
+          : state.trError(state.authError),
     );
   }
 
@@ -138,7 +138,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
       showMessage(t('Password changed. Please log in.'));
       Navigator.pop(context);
     } else {
-      showMessage(t(state.authError));
+      showMessage(state.trError(state.authError));
     }
   }
 
@@ -164,7 +164,9 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
             ),
             const SizedBox(height: 8),
             Text(
-              t('Use the newest code sent to your inbox. Check spam if it is missing.'),
+              t(
+                'Use the newest code sent to your inbox. Check spam if it is missing.',
+              ),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall,
             ),
@@ -210,7 +212,9 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                 decoration: InputDecoration(
                   labelText: t('Code from your email'),
                   prefixIcon: const Icon(Icons.pin_outlined),
-                  helperText: t('Enter the 6 to 8 digit code from the latest email.'),
+                  helperText: t(
+                    'Enter the 6 to 8 digit code from the latest email.',
+                  ),
                 ),
               ),
               const SizedBox(height: 14),
@@ -224,7 +228,9 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                   prefixIcon: const Icon(Icons.lock_outline),
                   helperText: t('Use at least 8 characters.'),
                   suffixIcon: IconButton(
-                    tooltip: t(showPassword ? 'Hide password' : 'Show password'),
+                    tooltip: t(
+                      showPassword ? 'Hide password' : 'Show password',
+                    ),
                     onPressed: () =>
                         setState(() => showPassword = !showPassword),
                     icon: Icon(
@@ -246,9 +252,8 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                     tooltip: t(
                       showConfirmation ? 'Hide password' : 'Show password',
                     ),
-                    onPressed: () => setState(
-                      () => showConfirmation = !showConfirmation,
-                    ),
+                    onPressed: () =>
+                        setState(() => showConfirmation = !showConfirmation),
                     icon: Icon(
                       showConfirmation
                           ? Icons.visibility_off

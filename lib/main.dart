@@ -56,12 +56,13 @@ class FixMateApp extends StatefulWidget {
   State<FixMateApp> createState() => _FixMateAppState();
 }
 
-class _FixMateAppState extends State<FixMateApp> {
+class _FixMateAppState extends State<FixMateApp> with WidgetsBindingObserver {
   late final GoRouter _router;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
 
     if (bootstrapError == null) {
       final state = context.read<AppState>();
@@ -74,8 +75,26 @@ class _FixMateAppState extends State<FixMateApp> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState lifecycleState) {
+    context.read<AppState>().updateTechnicianPresence(
+      lifecycleState == AppLifecycleState.resumed,
+    );
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     if (bootstrapError != null) {
+      final state = context.read<AppState>();
+      final t = state.tr;
+      final startupMessage = bootstrapError!.startsWith('Missing dart defines:')
+          ? '${t('Missing dart defines:')} ${bootstrapError!.substring('Missing dart defines:'.length).trim()}'
+          : state.trError(bootstrapError!);
       return MaterialApp(
         title: 'FixMate',
         debugShowCheckedModeBanner: false,
@@ -91,11 +110,11 @@ class _FixMateAppState extends State<FixMateApp> {
                     const Icon(Icons.error_outline, size: 48),
                     const SizedBox(height: 16),
                     Text(
-                      'FixMate could not start',
+                      t('FixMate could not start'),
                       style: Theme.of(context).textTheme.headlineSmall,
                     ),
                     const SizedBox(height: 12),
-                    Text(bootstrapError!, textAlign: TextAlign.center),
+                    Text(startupMessage, textAlign: TextAlign.center),
                   ],
                 ),
               ),

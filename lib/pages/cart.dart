@@ -169,9 +169,9 @@ class _CartPageState extends State<CartPage> {
             return false;
           }
           if (mounted) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text(state.tr(error.message))));
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(state.trError(error.message))),
+            );
           }
           return true;
         }
@@ -256,7 +256,9 @@ class _CartPageState extends State<CartPage> {
         }
       }
       if (mounted) {
-        messenger.showSnackBar(SnackBar(content: Text(t(error.message))));
+        messenger.showSnackBar(
+          SnackBar(content: Text(state.trError(error.message))),
+        );
       }
     } catch (_) {
       if (mounted) {

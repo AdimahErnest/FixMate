@@ -117,7 +117,11 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
           const SizedBox(height: 4),
           Row(
             children: [
-              const Icon(Icons.phone_outlined, size: 16, color: FixMateTheme.gold),
+              const Icon(
+                Icons.phone_outlined,
+                size: 16,
+                color: FixMateTheme.gold,
+              ),
               const SizedBox(width: 6),
               Expanded(child: SelectableText(item.supplierPhone)),
             ],
@@ -149,12 +153,12 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
               }
             },
             icon: const Icon(Icons.star_outline),
-            label: const Text('Rate supplier'),
+            label: Text(t('Rate supplier')),
           ),
         ] else if (item.status == 'delivered' && item.hasReview)
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 8),
-            child: Text('Rating submitted'),
+            child: Text(t('Rating submitted')),
           ),
       ],
     );
@@ -170,7 +174,10 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
           children: [
             Row(
               children: [
-                const Icon(Icons.receipt_long_outlined, color: FixMateTheme.gold),
+                const Icon(
+                  Icons.receipt_long_outlined,
+                  color: FixMateTheme.gold,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -212,43 +219,56 @@ class _MyOrdersPageState extends State<MyOrdersPage> {
 
     final children = <Widget>[];
     if (state.customerOrdersLoading && orders.isEmpty) {
-      children.add(const Padding(
-        padding: EdgeInsets.all(40),
-        child: Center(child: CircularProgressIndicator()),
-      ));
+      children.add(
+        const Padding(
+          padding: EdgeInsets.all(40),
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      );
     } else if (state.customerOrdersFailed && orders.isEmpty) {
-      children.add(Padding(
-        padding: const EdgeInsets.all(30),
-        child: Column(
-          children: [
-            Text(t('Could not load orders.')),
-            const SizedBox(height: 12),
-            OutlinedButton(
-              onPressed: state.loadCustomerOrders,
-              child: Text(t('Retry')),
-            ),
-          ],
+      children.add(
+        Padding(
+          padding: const EdgeInsets.all(30),
+          child: Column(
+            children: [
+              Text(t('Could not load orders.')),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: state.loadCustomerOrders,
+                child: Text(t('Retry')),
+              ),
+            ],
+          ),
         ),
-      ));
+      );
     } else if (orders.isEmpty) {
-      children.add(Padding(
-        padding: const EdgeInsets.all(40),
-        child: Column(
-          children: [
-            const Icon(Icons.receipt_long_outlined, size: 70, color: FixMateTheme.gold),
-            const SizedBox(height: 16),
-            Text(
-              t('No orders yet.'),
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              t('Your orders will appear here after checkout.'),
-              textAlign: TextAlign.center,
-            ),
-          ],
+      children.add(
+        Padding(
+          padding: const EdgeInsets.all(40),
+          child: Column(
+            children: [
+              const Icon(
+                Icons.receipt_long_outlined,
+                size: 70,
+                color: FixMateTheme.gold,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                t('No orders yet.'),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                t('Your orders will appear here after checkout.'),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
         ),
-      ));
+      );
     } else {
       children.addAll(orders.map((order) => buildOrder(order, t)));
     }

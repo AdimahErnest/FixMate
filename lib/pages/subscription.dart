@@ -108,27 +108,29 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
   }
 
   void _showMessage(String message) {
+    final translated = context.read<AppState>().trError(message);
     ScaffoldMessenger.of(
       context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ).showSnackBar(SnackBar(content: Text(translated)));
   }
 
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+    final t = state.tr;
     final isSupplier = state.userRole == 'Supplier';
     final monthlyPrice = isSupplier ? 34 : 9;
     final yearlyPrice = isSupplier ? 340 : 90;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Subscription Plans')),
+      appBar: AppBar(title: Text(t('Subscription Plans'))),
       body: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Choose your plan',
+              t('Choose your plan'),
               style: Theme.of(
                 context,
               ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
@@ -136,8 +138,8 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
             const SizedBox(height: 10),
             Text(
               isSupplier
-                  ? 'Supplier Account Pricing (USD)'
-                  : 'Technician Account Pricing (USD)',
+                  ? t('Supplier Account Pricing (USD)')
+                  : t('Technician Account Pricing (USD)'),
               style: TextStyle(color: Colors.grey[600]),
             ),
             const SizedBox(height: 12),
@@ -146,39 +148,59 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
             else if (state.subscriptionLoadFailed)
               Row(
                 children: [
-                  const Expanded(
-                    child: Text('Could not check your subscription status.'),
+                  Expanded(
+                    child: Text(t('Could not check your subscription status.')),
                   ),
                   TextButton(
                     onPressed: state.loadBusinessSubscription,
-                    child: const Text('Retry'),
+                    child: Text(t('Retry')),
                   ),
                 ],
               )
             else if (state.hasActiveBusinessSubscription)
               Text(
-                'Subscription active until ${state.subscriptionExpiresAt!.toLocal().toString().split(' ').first}.',
+                t(
+                  'Subscription active until {date}.',
+                  params: {
+                    'date': state.subscriptionExpiresAt!
+                        .toLocal()
+                        .toString()
+                        .split(' ')
+                        .first,
+                  },
+                ),
                 style: const TextStyle(color: Colors.green),
               )
             else if (state.subscriptionExpiresAt != null)
               Text(
-                'Your subscription expired on ${state.subscriptionExpiresAt!.toLocal().toString().split(' ').first}. Renew to restore access and listing eligibility.',
+                t(
+                  'Your subscription expired on {date}. Renew to restore access and listing eligibility.',
+                  params: {
+                    'date': state.subscriptionExpiresAt!
+                        .toLocal()
+                        .toString()
+                        .split(' ')
+                        .first,
+                  },
+                ),
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               )
             else
-              const Text(
-                'An active subscription is required to publish products or manage service work.',
+              Text(
+                t(
+                  'An active subscription is required to publish products or manage service work.',
+                ),
               ),
             if (state.subscriptionReminderLoadFailed) ...[
               const SizedBox(height: 8),
               Row(
                 children: [
-                  const Expanded(
-                    child: Text('Could not create subscription reminders.'),
+                  Expanded(
+                    child: Text(t('Could not create subscription reminders.')),
                   ),
                   TextButton(
                     onPressed: state.loadBusinessSubscription,
-                    child: const Text('Retry'),
+                    child: Text(t('Retry')),
                   ),
                 ],
               ),
@@ -188,6 +210,7 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
               title: 'Monthly Plan',
               price: monthlyPrice,
               duration: '/month',
+              translate: t,
               isSelected: _selectedPlan == 'monthly',
               onTap: () => setState(() => _selectedPlan = 'monthly'),
             ),
@@ -196,6 +219,7 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
               title: 'Yearly Plan',
               price: yearlyPrice,
               duration: '/year',
+              translate: t,
               isSelected: _selectedPlan == 'yearly',
               onTap: () => setState(() => _selectedPlan = 'yearly'),
               badge: 'Save 17%',
@@ -208,13 +232,13 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(_paymentStatusMessage!),
+                      Text(t(_paymentStatusMessage!)),
                       if (_pendingTransactionId != null) ...[
                         const SizedBox(height: 12),
                         if (_pendingPaymentLink != null)
                           OutlinedButton(
                             onPressed: _isLoading ? null : _openCheckout,
-                            child: const Text('Open checkout'),
+                            child: Text(t('Open checkout')),
                           ),
                         FilledButton(
                           onPressed: _isLoading ? null : _checkPaymentStatus,
@@ -226,7 +250,7 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
                                     strokeWidth: 2,
                                   ),
                                 )
-                              : const Text('Check payment status'),
+                              : Text(t('Check payment status')),
                         ),
                       ],
                     ],
@@ -238,7 +262,8 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: state.subscriptionLoading ||
+                onPressed:
+                    state.subscriptionLoading ||
                         _isLoading ||
                         (_pendingTransactionId != null &&
                             _paymentStatusMessage !=
@@ -254,7 +279,7 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
                         width: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Text('Proceed to secure payment'),
+                    : Text(t('Proceed to secure payment')),
               ),
             ),
           ],
@@ -267,6 +292,7 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
     required String title,
     required int price,
     required String duration,
+    required String Function(String) translate,
     required bool isSelected,
     required VoidCallback onTap,
     String? badge,
@@ -293,15 +319,18 @@ class _SubscriptionPageState extends State<SubscriptionPage> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontSize: 18)),
+                Text(translate(title), style: const TextStyle(fontSize: 18)),
                 if (badge != null) ...[
                   const SizedBox(height: 5),
-                  Text(badge, style: const TextStyle(color: Colors.green)),
+                  Text(
+                    translate(badge),
+                    style: const TextStyle(color: Colors.green),
+                  ),
                 ],
               ],
             ),
             Text(
-              '\$$price USD$duration',
+              '\$$price USD${translate(duration)}',
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
           ],

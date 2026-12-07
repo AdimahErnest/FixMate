@@ -74,14 +74,17 @@ Widget _signupReviewRow(String label, String value) => Padding(
 Widget _documentPrivacyConsent({
   required bool value,
   required ValueChanged<bool?> onChanged,
+  required String Function(String) t,
 }) => CheckboxListTile(
   contentPadding: EdgeInsets.zero,
   value: value,
   controlAffinity: ListTileControlAffinity.leading,
   onChanged: onChanged,
-  title: const Text('I understand how my verification documents are handled.'),
-  subtitle: const Text(
-    'Only authorized FixMate admins can review identity, criminal-record, registration, and tax documents. They are private, used only for verification, and are not shown on your public profile.',
+  title: Text(t('I understand how my verification documents are handled.')),
+  subtitle: Text(
+    t(
+      'Only authorized FixMate admins can review identity, criminal-record, registration, and tax documents. They are private, used only for verification, and are not shown on your public profile.',
+    ),
   ),
 );
 
@@ -119,14 +122,14 @@ class _CustomerSignupPageState extends State<CustomerSignupPage> {
         ? <String, String>{}
         : <String, String>{
             validateSignupLocation(
-              region: selectedRegion,
-              town: selectedTown,
-            )!.contains('region')
-                ? 'region'
-                : 'town': validateSignupLocation(
                   region: selectedRegion,
                   town: selectedTown,
-                )!,
+                )!.contains('region')
+                ? 'region'
+                : 'town': validateSignupLocation(
+              region: selectedRegion,
+              town: selectedTown,
+            )!,
           };
     setState(() {
       errors = nextErrors;
@@ -180,7 +183,13 @@ class _CustomerSignupPageState extends State<CustomerSignupPage> {
       );
       if (!success && mounted) setState(() => submitError = state.authError);
     } catch (error) {
-      if (mounted) setState(() => submitError = error.toString());
+      debugPrint('Customer signup failed: $error');
+      if (mounted) {
+        setState(
+          () =>
+              submitError = state.tr('Something went wrong. Please try again.'),
+        );
+      }
     } finally {
       if (mounted) setState(() => submitting = false);
     }
@@ -216,7 +225,9 @@ class _CustomerSignupPageState extends State<CustomerSignupPage> {
         0 => [
           SignupHeader(
             title: t('Create customer account'),
-            subtitle: t('Find trusted technicians and buy products on FixMate.'),
+            subtitle: t(
+              'Find trusted technicians and buy products on FixMate.',
+            ),
           ),
           SignupField(
             label: t('First name'),
@@ -297,7 +308,10 @@ class _CustomerSignupPageState extends State<CustomerSignupPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(t('Review your details')),
-                  _signupReviewRow(t('Name'), '${firstName.text} ${lastName.text}'),
+                  _signupReviewRow(
+                    t('Name'),
+                    '${firstName.text} ${lastName.text}',
+                  ),
                   _signupReviewRow(t('Email'), email.text),
                   _signupReviewRow(t('Phone'), phone.text),
                   _signupReviewRow(
@@ -438,7 +452,13 @@ class _TechnicianSignupPageState extends State<TechnicianSignupPage> {
       );
       if (!success && mounted) setState(() => submitError = state.authError);
     } catch (error) {
-      if (mounted) setState(() => submitError = error.toString());
+      debugPrint('Technician signup failed: $error');
+      if (mounted) {
+        setState(
+          () =>
+              submitError = state.tr('Something went wrong. Please try again.'),
+        );
+      }
     } finally {
       if (mounted) setState(() => submitting = false);
     }
@@ -562,12 +582,15 @@ class _TechnicianSignupPageState extends State<TechnicianSignupPage> {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                t('A separate certificate or license is required for every selected service.'),
+                t(
+                  'A separate certificate or license is required for every selected service.',
+                ),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
           _documentPrivacyConsent(
             value: documentPrivacyConsent,
+            t: t,
             onChanged: (value) => setState(() {
               documentPrivacyConsent = value ?? false;
               errors.remove('privacy');
@@ -603,10 +626,16 @@ class _TechnicianSignupPageState extends State<TechnicianSignupPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(t('Review your details')),
-                  _signupReviewRow(t('Name'), '${firstName.text} ${lastName.text}'),
+                  _signupReviewRow(
+                    t('Name'),
+                    '${firstName.text} ${lastName.text}',
+                  ),
                   _signupReviewRow(t('Email'), email.text),
                   _signupReviewRow(t('Phone'), phone.text),
-                  _signupReviewRow(t('Services'), selectedServices.map(t).join(', ')),
+                  _signupReviewRow(
+                    t('Services'),
+                    selectedServices.map(t).join(', '),
+                  ),
                   _signupReviewRow(
                     t('Location'),
                     '${selectedTown ?? ''}, ${selectedRegion ?? ''}',
@@ -753,7 +782,13 @@ class _SupplierSignupPageState extends State<SupplierSignupPage> {
       );
       if (!success && mounted) setState(() => submitError = state.authError);
     } catch (error) {
-      if (mounted) setState(() => submitError = error.toString());
+      debugPrint('Supplier signup failed: $error');
+      if (mounted) {
+        setState(
+          () =>
+              submitError = state.tr('Something went wrong. Please try again.'),
+        );
+      }
     } finally {
       if (mounted) setState(() => submitting = false);
     }
@@ -825,7 +860,9 @@ class _SupplierSignupPageState extends State<SupplierSignupPage> {
             onChanged: (value) => setState(() => verificationMethod = value),
           ),
           Text(
-            t('Company documents are required after signup and admin review may take up to 24 hours.'),
+            t(
+              'Company documents are required after signup and admin review may take up to 24 hours.',
+            ),
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
@@ -876,6 +913,7 @@ class _SupplierSignupPageState extends State<SupplierSignupPage> {
             ),
           _documentPrivacyConsent(
             value: documentPrivacyConsent,
+            t: t,
             onChanged: (value) => setState(() {
               documentPrivacyConsent = value ?? false;
               errors.remove('privacy');
@@ -914,7 +952,10 @@ class _SupplierSignupPageState extends State<SupplierSignupPage> {
                   _signupReviewRow(t('Company'), company.text),
                   _signupReviewRow(t('Email'), email.text),
                   _signupReviewRow(t('Phone'), phone.text),
-                  _signupReviewRow(t('Products'), selectedItems.map(t).join(', ')),
+                  _signupReviewRow(
+                    t('Products'),
+                    selectedItems.map(t).join(', '),
+                  ),
                   _signupReviewRow(
                     t('Location'),
                     '${selectedTown ?? ''}, ${selectedRegion ?? ''}',
@@ -998,7 +1039,14 @@ class _SignupVerificationPageState extends State<SignupVerificationPage> {
         setState(() => verificationError = state.authError);
       }
     } catch (error) {
-      if (mounted) setState(() => verificationError = error.toString());
+      debugPrint('Verify signup code failed: $error');
+      if (mounted) {
+        setState(
+          () => verificationError = state.tr(
+            'Something went wrong. Please try again.',
+          ),
+        );
+      }
     }
     if (!mounted) return;
     setState(() => verifying = false);
@@ -1028,7 +1076,14 @@ class _SignupVerificationPageState extends State<SignupVerificationPage> {
         setState(() => verificationError = state.authError);
       }
     } catch (error) {
-      if (mounted) setState(() => verificationError = error.toString());
+      debugPrint('Resend signup code failed: $error');
+      if (mounted) {
+        setState(
+          () => verificationError = state.tr(
+            'Something went wrong. Please try again.',
+          ),
+        );
+      }
     }
     if (!mounted) return;
     setState(() {
@@ -1094,10 +1149,7 @@ class _SignupVerificationPageState extends State<SignupVerificationPage> {
           onPressed: verifying ? null : verify,
         ),
         TextButton(
-          onPressed: resending
-              || resendSeconds > 0
-              ? null
-              : resend,
+          onPressed: resending || resendSeconds > 0 ? null : resend,
           child: Text(
             t(
               resending
@@ -1112,7 +1164,9 @@ class _SignupVerificationPageState extends State<SignupVerificationPage> {
           ),
         ),
         TextButton(
-          onPressed: verifying || resending ? null : () => Navigator.pop(context),
+          onPressed: verifying || resending
+              ? null
+              : () => Navigator.pop(context),
           child: Text(t('Back to edit signup details')),
         ),
       ],

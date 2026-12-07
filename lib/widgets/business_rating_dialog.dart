@@ -52,7 +52,8 @@ class _BusinessRatingDialogState extends State<_BusinessRatingDialog> {
   Future<void> _submit() async {
     if (_rating == 0) return;
     setState(() => _saving = true);
-    final ok = await context.read<AppState>().submitBusinessRating(
+    final state = context.read<AppState>();
+    final ok = await state.submitBusinessRating(
       providerId: widget.providerId,
       sourceType: widget.sourceType,
       sourceId: widget.sourceId,
@@ -65,8 +66,10 @@ class _BusinessRatingDialogState extends State<_BusinessRatingDialog> {
       Navigator.pop(context, true);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not submit your rating. Please try again.'),
+        SnackBar(
+          content: Text(
+            state.tr('Could not submit your rating. Please try again.'),
+          ),
         ),
       );
     }
@@ -74,8 +77,11 @@ class _BusinessRatingDialogState extends State<_BusinessRatingDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.watch<AppState>().tr;
     return AlertDialog(
-      title: Text('Rate ${widget.providerName}'),
+      title: Text(
+        t('Rate {provider}', params: {'provider': widget.providerName}),
+      ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -83,7 +89,7 @@ class _BusinessRatingDialogState extends State<_BusinessRatingDialog> {
             children: List.generate(
               5,
               (index) => IconButton(
-                tooltip: '${index + 1} stars',
+                tooltip: t('{count} stars', params: {'count': '${index + 1}'}),
                 onPressed: _saving
                     ? null
                     : () => setState(() => _rating = index + 1),
@@ -99,8 +105,8 @@ class _BusinessRatingDialogState extends State<_BusinessRatingDialog> {
             controller: _commentController,
             maxLength: 1000,
             maxLines: 3,
-            decoration: const InputDecoration(
-              labelText: 'Comment (optional)',
+            decoration: InputDecoration(
+              labelText: t('Comment (optional)'),
               border: OutlineInputBorder(),
             ),
           ),
@@ -109,7 +115,7 @@ class _BusinessRatingDialogState extends State<_BusinessRatingDialog> {
       actions: [
         TextButton(
           onPressed: _saving ? null : () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
+          child: Text(t('Cancel')),
         ),
         FilledButton(
           onPressed: _saving || _rating == 0 ? null : _submit,
@@ -119,7 +125,7 @@ class _BusinessRatingDialogState extends State<_BusinessRatingDialog> {
                   height: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Text('Submit rating'),
+              : Text(t('Submit rating')),
         ),
       ],
     );

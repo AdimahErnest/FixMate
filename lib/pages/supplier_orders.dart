@@ -179,13 +179,13 @@ class _SupplierOrdersPageState extends State<SupplierOrdersPage> {
       actions = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('An active subscription is required to manage orders.'),
+          Text(t('An active subscription is required to manage orders.')),
           TextButton(
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const SubscriptionPage()),
             ),
-            child: const Text('View subscription plans'),
+            child: Text(t('View subscription plans')),
           ),
         ],
       );

@@ -95,6 +95,11 @@ class AppState extends ChangeNotifier {
   List<String> supplierNotifications = [];
   List<AppNotification> notifications = [];
   StreamSubscription<List<Map<String, dynamic>>>? _notificationSubscription;
+  StreamSubscription<List<Map<String, dynamic>>>? _presenceSubscription;
+  Timer? _presenceHeartbeat;
+  Timer? _presenceFreshnessTimer;
+  Map<String, Map<String, dynamic>> _technicianPresence = {};
+  bool technicianAvailable = true;
   String profileName = 'FixMate User';
   String profileEmail = 'example@gmail.com';
   String profilePhone = '+237 6XX XXX XXX';
@@ -164,6 +169,18 @@ class AppState extends ChangeNotifier {
           .map((row) => row['provider_id'] as String)
           .toSet();
 
+      try {
+        final presenceRows = await supabase
+            .from('technician_presence')
+            .select('user_id,is_online,is_available,is_busy,last_seen_at');
+        _technicianPresence = {
+          for (final row in presenceRows)
+            row['user_id'] as String: Map<String, dynamic>.from(row),
+        };
+      } catch (e) {
+        debugPrint('Load technician presence error: $e');
+      }
+
       final loaded = <TechnicianData>[];
       for (final row in rows.where(
         (row) => activeTechnicianIds.contains(row['id']),
@@ -202,18 +219,21 @@ class AppState extends ChangeNotifier {
       };
       final liveTechnicians = [
         for (final tech in loaded)
-          TechnicianData(
-            id: tech.id,
-            name: tech.name,
-            services: tech.services,
-            region: tech.region,
-            town: tech.town,
-            rating: ratingById[tech.id]?.toDouble() ?? 0,
-            ratingCount: countById[tech.id] ?? 0,
-            jobs: tech.jobs,
-            certified: verifiedById[tech.id] ?? false,
-            imagePath: tech.imagePath,
-            imageUrl: tech.imageUrl,
+          _applyTechnicianPresence(
+            TechnicianData(
+              id: tech.id,
+              name: tech.name,
+              services: tech.services,
+              region: tech.region,
+              town: tech.town,
+              rating: ratingById[tech.id]?.toDouble() ?? 0,
+              ratingCount: countById[tech.id] ?? 0,
+              jobs: tech.jobs,
+              certified: verifiedById[tech.id] ?? false,
+              imagePath: tech.imagePath,
+              imageUrl: tech.imageUrl,
+            ),
+            _technicianPresence[tech.id],
           ),
       ];
       showingDemoTechnicians = loaded.isEmpty && !kReleaseMode;
@@ -252,8 +272,26 @@ class AppState extends ChangeNotifier {
           .from('service_request_details')
           .select()
           .order('created_at', ascending: false);
+      final requestIds = rows.map((row) => row['id'] as String).toList();
+      final detailsById = <String, Map<String, dynamic>>{};
+      if (requestIds.isNotEmpty) {
+        final quoteRows = await supabase
+            .from('service_requests')
+            .select('id,quote_amount,quote_note,quote_status,scheduled_at')
+            .inFilter('id', requestIds);
+        detailsById.addEntries(
+          quoteRows.map(
+            (row) =>
+                MapEntry(row['id'] as String, Map<String, dynamic>.from(row)),
+          ),
+        );
+      }
       serviceRequests = [
-        for (final row in rows) ServiceRequestData.fromRow(row),
+        for (final row in rows)
+          ServiceRequestData.fromRow({
+            ...Map<String, dynamic>.from(row),
+            ...?detailsById[row['id'] as String],
+          }),
       ];
       final user = supabase.auth.currentUser;
       final completed = serviceRequests
@@ -293,13 +331,10 @@ class AppState extends ChangeNotifier {
           !hasActiveBusinessSubscription) {
         return false;
       }
-      final rows = await supabase
-          .from('service_requests')
-          .update({'status': status})
-          .eq('id', id)
-          .select('id');
-      // An empty result means the database refused the change
-      if (rows.isEmpty) return false;
+      await supabase.rpc(
+        'update_service_request_status',
+        params: {'p_request_id': id, 'p_status': status},
+      );
 
       final index = serviceRequests.indexWhere((r) => r.id == id);
       if (index >= 0) serviceRequests[index].status = status;
@@ -307,6 +342,47 @@ class AppState extends ChangeNotifier {
       return true;
     } catch (e) {
       debugPrint('Update request error: $e');
+      return false;
+    }
+  }
+
+  Future<bool> proposeServiceDetails({
+    required String requestId,
+    required double quoteAmount,
+    required DateTime scheduledAt,
+    String? note,
+  }) async {
+    try {
+      await supabase.rpc(
+        'propose_service_request_details',
+        params: {
+          'p_request_id': requestId,
+          'p_quote_amount': quoteAmount,
+          'p_scheduled_at': scheduledAt.toUtc().toIso8601String(),
+          'p_quote_note': note,
+        },
+      );
+      await loadServiceRequests();
+      return true;
+    } catch (e) {
+      debugPrint('Propose service details error: $e');
+      return false;
+    }
+  }
+
+  Future<bool> respondToServiceQuote({
+    required String requestId,
+    required bool accept,
+  }) async {
+    try {
+      await supabase.rpc(
+        'respond_to_service_quote',
+        params: {'p_request_id': requestId, 'p_accept': accept},
+      );
+      await loadServiceRequests();
+      return true;
+    } catch (e) {
+      debugPrint('Respond to service quote error: $e');
       return false;
     }
   }
@@ -766,6 +842,11 @@ class AppState extends ChangeNotifier {
         .listen(
           (rows) {
             notifications = rows.map(AppNotification.fromRow).toList();
+            if (notifications.any(
+              (notification) => notification.type == 'service_request',
+            )) {
+              loadServiceRequests();
+            }
             notifyListeners();
           },
           onError: (Object error, StackTrace stack) {
@@ -777,6 +858,119 @@ class AppState extends ChangeNotifier {
   void stopNotificationStream() {
     _notificationSubscription?.cancel();
     _notificationSubscription = null;
+  }
+
+  void startTechnicianPresenceStream() {
+    stopTechnicianPresenceStream();
+    if (!loggedIn) return;
+    _presenceFreshnessTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => notifyListeners(),
+    );
+    _presenceSubscription = supabase
+        .from('technician_presence')
+        .stream(primaryKey: ['user_id'])
+        .listen(
+          (rows) {
+            _technicianPresence = {
+              for (final row in rows)
+                row['user_id'] as String: Map<String, dynamic>.from(row),
+            };
+            technicianList = technicianList
+                .map(
+                  (technician) => technician.copyWith(
+                    isOnline:
+                        _technicianPresence[technician.id]?['is_online'] ==
+                        true,
+                    isAvailable:
+                        _technicianPresence[technician.id]?['is_available'] !=
+                        false,
+                    isBusy:
+                        _technicianPresence[technician.id]?['is_busy'] == true,
+                    lastSeenAt: DateTime.tryParse(
+                      '${_technicianPresence[technician.id]?['last_seen_at']}',
+                    ),
+                    clearPresence: _technicianPresence[technician.id] == null,
+                  ),
+                )
+                .toList();
+            notifyListeners();
+          },
+          onError: (Object error, StackTrace stack) {
+            debugPrint('Technician presence stream failed: $error');
+          },
+        );
+  }
+
+  void stopTechnicianPresenceStream() {
+    _presenceSubscription?.cancel();
+    _presenceSubscription = null;
+    _presenceFreshnessTimer?.cancel();
+    _presenceFreshnessTimer = null;
+  }
+
+  Future<void> setTechnicianAvailable(bool available) async {
+    final userId = supabase.auth.currentUser?.id;
+    if (userId == null || userRole != 'Technician') return;
+    final previous = technicianAvailable;
+    technicianAvailable = available;
+    notifyListeners();
+    try {
+      await supabase.from('technician_presence').upsert({
+        'user_id': userId,
+        'is_online': true,
+        'is_available': available,
+        'last_seen_at': DateTime.now().toUtc().toIso8601String(),
+      }, onConflict: 'user_id');
+    } catch (e) {
+      technicianAvailable = previous;
+      debugPrint('Update technician availability error: $e');
+      notifyListeners();
+    }
+  }
+
+  TechnicianData _applyTechnicianPresence(
+    TechnicianData technician,
+    Map<String, dynamic>? presence,
+  ) => technician.copyWith(
+    isOnline: presence?['is_online'] == true,
+    isAvailable: presence?['is_available'] != false,
+    isBusy: presence?['is_busy'] == true,
+    lastSeenAt: DateTime.tryParse('${presence?['last_seen_at']}'),
+    clearPresence: presence == null,
+  );
+
+  Future<void> updateTechnicianPresence(bool foreground) async {
+    if (userRole != 'Technician' || !loggedIn) return;
+    _presenceHeartbeat?.cancel();
+    _presenceHeartbeat = null;
+    final userId = supabase.auth.currentUser?.id;
+    if (userId == null) return;
+    try {
+      await supabase.from('technician_presence').upsert({
+        'user_id': userId,
+        'is_online': foreground,
+        'is_available': technicianAvailable,
+        'last_seen_at': DateTime.now().toUtc().toIso8601String(),
+      }, onConflict: 'user_id');
+    } catch (e) {
+      debugPrint('Technician presence update error: $e');
+    }
+    if (foreground) {
+      _presenceHeartbeat = Timer.periodic(
+        const Duration(seconds: 45),
+        (_) => updateTechnicianPresence(true),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _notificationSubscription?.cancel();
+    _presenceSubscription?.cancel();
+    _presenceHeartbeat?.cancel();
+    _presenceFreshnessTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> markNotificationRead(AppNotification notification) async {
@@ -1102,6 +1296,20 @@ class AppState extends ChangeNotifier {
     await loadBusinessSubscription();
     await loadProfileRating();
     startNotificationStream();
+    startTechnicianPresenceStream();
+    if (userRole == 'Technician') {
+      try {
+        final presence = await supabase
+            .from('technician_presence')
+            .select('is_available')
+            .eq('user_id', userId)
+            .maybeSingle();
+        technicianAvailable = presence?['is_available'] != false;
+      } catch (e) {
+        debugPrint('Load own technician presence error: $e');
+      }
+      await updateTechnicianPresence(true);
+    }
   }
 
   Future<void> loadBusinessVerification() async {
@@ -1394,6 +1602,10 @@ class AppState extends ChangeNotifier {
     final user = supabase.auth.currentUser;
 
     if (user == null) {
+      stopNotificationStream();
+      stopTechnicianPresenceStream();
+      _presenceHeartbeat?.cancel();
+      _presenceHeartbeat = null;
       userRole = '';
       loggedIn = false;
       loginIdentifier = '';
@@ -1640,7 +1852,13 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> signOutSupabase() async {
+    if (userRole == 'Technician') {
+      await updateTechnicianPresence(false);
+    }
     stopNotificationStream();
+    stopTechnicianPresenceStream();
+    _presenceHeartbeat?.cancel();
+    _presenceHeartbeat = null;
     notifications = [];
     await supabase.auth.signOut();
     final prefs = await SharedPreferences.getInstance();
@@ -1648,6 +1866,7 @@ class AppState extends ChangeNotifier {
     await prefs.remove('loginIdentifier');
     userRole = '';
     loggedIn = false;
+    technicianAvailable = true;
     loginIdentifier = '';
     cart.clear();
     profileName = 'FixMate User';
@@ -1768,6 +1987,31 @@ class AppState extends ChangeNotifier {
       'Subscription': 'Abonnement',
       'Profile': 'Profil',
       'Technicians': 'Techniciens',
+      'Available now': 'Disponible maintenant',
+      'Serving a customer': 'En intervention',
+      'Not accepting requests': "N'accepte pas de demandes",
+      'Accepting new requests': 'Accepter de nouvelles demandes',
+      'Turn off to appear unavailable while online.':
+          'Désactivez cette option pour apparaître indisponible lorsque vous êtes en ligne.',
+      'Scheduled': 'Planifiée',
+      'In service': 'En intervention',
+      'Propose a quote': 'Proposer un devis',
+      'Amount (FCFA)': 'Montant (FCFA)',
+      'Continue': 'Continuer',
+      'Quote and schedule sent.': 'Devis et rendez-vous envoyés.',
+      'Could not send the quote.': "Impossible d'envoyer le devis.",
+      'Quote accepted.': 'Devis accepté.',
+      'Quote declined.': 'Devis refusé.',
+      'Could not update the quote.': 'Impossible de mettre à jour le devis.',
+      'Propose quote and time': 'Proposer un devis et un créneau',
+      'Start service': "Démarrer l'intervention",
+      'Waiting for customer to review the quote.':
+          'En attente de la réponse du client au devis.',
+      'Accept quote': 'Accepter le devis',
+      'Decline quote': 'Refuser le devis',
+      'Quote': 'Devis',
+      'Awaiting approval': 'En attente de validation',
+      'Scheduled for': 'Prévue le',
       'Customer': 'Client',
       'Technician': 'Technicien',
       'Supplier': 'Fournisseur',
@@ -2268,11 +2512,355 @@ class AppState extends ChangeNotifier {
       'Plumbing/Masonry': 'Plomberie/Maçonnerie',
       'Phone Repairs/Electronics': 'Réparation de téléphones/Électronique',
     };
-    String result = language == 'Français' ? (french[key] ?? key) : key;
+    final Map<String, String> additionalFrench = {
+      'Page unavailable': 'Page indisponible',
+      'The requested page could not be found.':
+          'La page demandée est introuvable.',
+      'Go to start': 'Retour à l’accueil',
+      'FixMate could not start': 'FixMate n’a pas pu démarrer',
+      'Missing dart defines:': 'Définitions Dart manquantes :',
+      'FixMate API Test': 'Test de l’API FixMate',
+      'Not tested yet': 'Pas encore testé',
+      'Connecting to FixMate API...': 'Connexion à l’API FixMate…',
+      'Connection successful!': 'Connexion réussie !',
+      'Response': 'Réponse',
+      'Connection failed:': 'Échec de la connexion :',
+      'Connection failed. Please check your setup and try again.':
+          'Échec de la connexion. Vérifiez votre configuration et réessayez.',
+      'Testing...': 'Test en cours…',
+      'Test API Connection': 'Tester la connexion à l’API',
+      'Request changes': 'Demander des modifications',
+      'Explain what needs correction': 'Expliquez les corrections nécessaires',
+      'Name each document and describe the correction needed.':
+          'Nommez chaque document et décrivez la correction nécessaire.',
+      'Send request': 'Envoyer la demande',
+      'Business document reviews': 'Vérification des documents professionnels',
+      'No business documents need review.':
+          'Aucun document professionnel à vérifier.',
+      'Identity and criminal-record documents are private. Review them only for verification and do not share or download them unnecessarily.':
+          'Les pièces d’identité et extraits de casier judiciaire sont privés. Consultez-les uniquement pour la vérification et ne les partagez pas ni ne les téléchargez sans nécessité.',
+      'Recent verification audit': 'Historique récent des vérifications',
+      'No verification audit events yet.':
+          'Aucun événement de vérification pour le moment.',
+      'Business account': 'Compte professionnel',
+      'Status': 'Statut',
+      'submitted': 'soumis',
+      'approved': 'approuvé',
+      'rejected': 'rejeté',
+      'Submitted': 'Soumis le',
+      'Tax identification number: {number}':
+          'Numéro d’identification fiscale : {number}',
+      'Previous note: {note}': 'Note précédente : {note}',
+      'Waiting for the provider to resubmit corrected documents. Review actions are disabled until then.':
+          'En attente de nouveaux documents corrigés par le prestataire. Les actions de vérification sont désactivées jusque-là.',
+      'Open secure document': 'Ouvrir le document sécurisé',
+      'Approve documents': 'Approuver les documents',
+      'Business documents approved.': 'Documents professionnels approuvés.',
+      'Could not open this private document.':
+          'Impossible d’ouvrir ce document privé.',
+      'Could not open this private document:':
+          'Impossible d’ouvrir ce document privé :',
+      'Could not select the file.': 'Impossible de sélectionner le fichier.',
+      'Certificate of registration': 'Certificat d’immatriculation',
+      'Business location plan': 'Plan de localisation de l’entreprise',
+      'Certificate or license: {service}': 'Certificat ou licence : {service}',
+      'Criminal record document': 'Extrait de casier judiciaire',
+      'Government ID card (front)': 'Pièce d’identité (recto)',
+      'Government ID card (back)': 'Pièce d’identité (verso)',
+      'Photo of you holding your government ID':
+          'Photo de vous tenant votre pièce d’identité',
+      'Photo holding government ID': 'Photo tenant une pièce d’identité',
+      'Location plan': 'Plan de localisation',
+      'Tax identification document': 'Document d’identification fiscale',
+      'Could not determine the selected file size.':
+          'Impossible de déterminer la taille du fichier sélectionné.',
+      'Each verification file must be 15 MB or smaller.':
+          'Chaque fichier de vérification doit faire 15 Mo ou moins.',
+      'Could not select the file:': 'Impossible de sélectionner le fichier :',
+      'Your registered services could not be loaded. Please contact support.':
+          'Impossible de charger vos services enregistrés. Contactez le support.',
+      'Enter your company tax identification number.':
+          'Saisissez le numéro d’identification fiscale de votre entreprise.',
+      'Please provide every required document.':
+          'Veuillez fournir tous les documents requis.',
+      'Documents submitted. Admin review may take up to 24 hours.':
+          'Documents envoyés. La vérification administrative peut prendre jusqu’à 24 heures.',
+      'Documents submitted. Your blue verified badge appears after approval and an active subscription.':
+          'Documents envoyés. Le badge bleu de vérification apparaîtra après approbation et activation de votre abonnement.',
+      'Company verification': 'Vérification de l’entreprise',
+      'Get verified': 'Faire vérifier mon compte',
+      'Could not load your verification status.':
+          'Impossible de charger votre statut de vérification.',
+      'Skip for now': 'Ignorer pour le moment',
+      'Documents under review': 'Documents en cours de vérification',
+      'Your documents were submitted. Please allow up to 24 hours for admin review. You can use the app after your company is approved.':
+          'Vos documents ont été envoyés. La vérification administrative peut prendre jusqu’à 24 heures. Vous pourrez utiliser l’application après l’approbation de votre entreprise.',
+      'Your documents are being reviewed. You can use the app, but the verified badge appears only after approval and an active subscription.':
+          'Vos documents sont en cours de vérification. Vous pouvez utiliser l’application, mais le badge apparaîtra après approbation et activation de l’abonnement.',
+      'Check review status': 'Vérifier le statut',
+      'Documents approved': 'Documents approuvés',
+      'Your business is verified.': 'Votre entreprise est vérifiée.',
+      'Your documents are approved. Subscribe to display your verified blue badge.':
+          'Vos documents sont approuvés. Abonnez-vous pour afficher votre badge bleu de vérification.',
+      'Continue into FixMate': 'Continuer vers FixMate',
+      'Submit your company documents to access supplier features. Admin review takes up to 24 hours.':
+          'Envoyez les documents de votre entreprise pour accéder aux fonctions fournisseur. La vérification prend jusqu’à 24 heures.',
+      'Documents are optional for now. Submit every item below for admin review and a verified badge when your subscription is active.':
+          'Les documents sont facultatifs pour le moment. Envoyez tous les éléments ci-dessous pour vérification et obtenir un badge lorsque votre abonnement sera actif.',
+      'After you tap Submit, each completed upload is saved privately. If interrupted, retry the submission; completed files will remain saved.':
+          'Après avoir appuyé sur Envoyer, chaque fichier téléversé est enregistré de manière privée. En cas d’interruption, recommencez l’envoi ; les fichiers déjà enregistrés seront conservés.',
+      'Please correct and resubmit: {note}':
+          'Veuillez corriger et renvoyer : {note}',
+      'No registered services were found. Please sign out and contact support before submitting documents.':
+          'Aucun service enregistré n’a été trouvé. Déconnectez-vous et contactez le support avant d’envoyer vos documents.',
+      'Company tax identification number':
+          'Numéro d’identification fiscale de l’entreprise',
+      'Uploading securely…': 'Téléversement sécurisé…',
+      'Submit for review': 'Envoyer pour vérification',
+      'Upload failed. Tap Submit to retry.':
+          'Échec du téléversement. Appuyez sur Envoyer pour réessayer.',
+      'Saved privately': 'Enregistré de manière privée',
+      'Required': 'Obligatoire',
+      'Remove selected file': 'Retirer le fichier sélectionné',
+      'Choose document': 'Choisir un document',
+      'Replace selected document': 'Remplacer le document sélectionné',
+      'Verification history': 'Historique de vérification',
+      'Subscription Plans': 'Formules d’abonnement',
+      'Choose your plan': 'Choisissez votre formule',
+      'Supplier Account Pricing (USD)': 'Tarifs fournisseur (USD)',
+      'Technician Account Pricing (USD)': 'Tarifs technicien (USD)',
+      'Could not check your subscription status.':
+          'Impossible de vérifier votre abonnement.',
+      'Subscription active until {date}.': 'Abonnement actif jusqu’au {date}.',
+      'Your subscription expired on {date}. Renew to restore access and listing eligibility.':
+          'Votre abonnement a expiré le {date}. Renouvelez-le pour rétablir l’accès et l’éligibilité de vos annonces.',
+      'An active subscription is required to publish products or manage service work.':
+          'Un abonnement actif est nécessaire pour publier des produits ou gérer des interventions.',
+      'Could not create subscription reminders.':
+          'Impossible de créer les rappels d’abonnement.',
+      'Monthly Plan': 'Formule mensuelle',
+      'Yearly Plan': 'Formule annuelle',
+      '/month': '/mois',
+      '/year': '/an',
+      'Save 17%': 'Économisez 17 %',
+      'Complete payment in the secure checkout, then check its status here.':
+          'Effectuez le paiement dans la page sécurisée, puis vérifiez son statut ici.',
+      'Could not open the secure Fapshi checkout.':
+          'Impossible d’ouvrir la page de paiement sécurisée Fapshi.',
+      'Please wait a few seconds before checking again.':
+          'Veuillez patienter quelques secondes avant de vérifier à nouveau.',
+      'Payment confirmed. Your subscription is active.':
+          'Paiement confirmé. Votre abonnement est actif.',
+      'Payment failed. You can start a new payment.':
+          'Échec du paiement. Vous pouvez en démarrer un nouveau.',
+      'This payment link expired. Start a new payment to subscribe.':
+          'Ce lien de paiement a expiré. Démarrez un nouveau paiement pour vous abonner.',
+      'Payment is still pending. Complete checkout, then check again.':
+          'Le paiement est toujours en attente. Terminez le paiement puis vérifiez à nouveau.',
+      'Open checkout': 'Ouvrir la page de paiement',
+      'Check payment status': 'Vérifier le statut du paiement',
+      'Proceed to secure payment': 'Passer au paiement sécurisé',
+      'Rate supplier': 'Évaluer le fournisseur',
+      'Rate technician': 'Évaluer le technicien',
+      'Rating submitted': 'Évaluation envoyée',
+      'Could not submit your rating. Please try again.':
+          'Impossible d’envoyer votre évaluation. Veuillez réessayer.',
+      'Rate {provider}': 'Évaluer {provider}',
+      '{count} stars': '{count} étoiles',
+      'Comment (optional)': 'Commentaire (facultatif)',
+      'Submit rating': 'Envoyer l’évaluation',
+      'View subscription plans': 'Voir les formules d’abonnement',
+      'An active subscription is required to manage orders.':
+          'Un abonnement actif est nécessaire pour gérer les commandes.',
+      'I understand how my verification documents are handled.':
+          'Je comprends comment mes documents de vérification sont traités.',
+      'Only authorized FixMate admins can review identity, criminal-record, registration, and tax documents. They are private, used only for verification, and are not shown on your public profile.':
+          'Seuls les administrateurs autorisés de FixMate peuvent consulter les pièces d’identité, extraits de casier judiciaire, documents d’immatriculation et documents fiscaux. Ils restent privés, servent uniquement à la vérification et ne figurent pas sur votre profil public.',
+      'Posted {name} for sale': 'Annonce publiée : {name}',
+      'Requested {service}': 'Demande envoyée : {service}',
+      'Completed product order payment': 'Paiement de la commande terminé',
+      'Purchased {count} product(s)': '{count} produit(s) acheté(s)',
+      'Added {product} from {supplier} to cart':
+          '{product} de {supplier} ajouté au panier',
+      'New purchase: {quantity} × {product} from {supplier}':
+          'Nouvel achat : {quantity} × {product} chez {supplier}',
+      'Updated profile information': 'Informations du profil mises à jour',
+      'Changed password': 'Mot de passe modifié',
+      'Updated profile picture': 'Photo de profil mise à jour',
+      'New paid order': 'Nouvelle commande payée',
+      'A customer paid for: {products}': 'Un client a payé : {products}',
+      'Order status updated': 'Statut de la commande mis à jour',
+      '{product} is now {status}.': '{product} est maintenant : {status}.',
+      'Verification documents approved': 'Documents de vérification approuvés',
+      'Verification changes requested':
+          'Modifications de vérification demandées',
+      'Your business documents were approved. An active subscription is required to display your verified badge.':
+          'Vos documents professionnels ont été approuvés. Un abonnement actif est nécessaire pour afficher votre badge de vérification.',
+      'Please update and resubmit your documents. Admin note: {note}':
+          'Veuillez mettre à jour et renvoyer vos documents. Note de l’administration : {note}',
+      'Subscription expired': 'Abonnement expiré',
+      'Subscription expires soon': 'Votre abonnement expire bientôt',
+      'Subscription renewal reminder': 'Rappel de renouvellement',
+      'Your technician subscription has expired. Renew your plan to restore access and listing eligibility.':
+          'Votre abonnement technicien a expiré. Renouvelez-le pour rétablir l’accès et l’éligibilité de vos annonces.',
+      'Your supplier subscription has expired. Renew your plan to restore access and listing eligibility.':
+          'Votre abonnement fournisseur a expiré. Renouvelez-le pour rétablir l’accès et l’éligibilité de vos annonces.',
+      'Your technician subscription expires within 24 hours. Renew to avoid losing access or listing eligibility.':
+          'Votre abonnement technicien expire dans les 24 heures. Renouvelez-le pour conserver l’accès et l’éligibilité de vos annonces.',
+      'Your supplier subscription expires within 24 hours. Renew to avoid losing access or listing eligibility.':
+          'Votre abonnement fournisseur expire dans les 24 heures. Renouvelez-le pour conserver l’accès et l’éligibilité de vos annonces.',
+      'Your technician subscription expires within 7 days. Renew to avoid losing access or listing eligibility.':
+          'Votre abonnement technicien expire dans les 7 jours. Renouvelez-le pour conserver l’accès et l’éligibilité de vos annonces.',
+      'Your supplier subscription expires within 7 days. Renew to avoid losing access or listing eligibility.':
+          'Votre abonnement fournisseur expire dans les 7 jours. Renouvelez-le pour conserver l’accès et l’éligibilité de vos annonces.',
+      'New service request': 'Nouvelle demande d’intervention',
+      'A customer sent you a service request.':
+          'Un client vous a envoyé une demande d’intervention.',
+      'Request accepted': 'Demande acceptée',
+      'The technician accepted your request.':
+          'Le technicien a accepté votre demande.',
+      'Request declined': 'Demande refusée',
+      'The technician cannot take this request.':
+          'Le technicien ne peut pas prendre cette demande.',
+      'Service scheduled': 'Intervention planifiée',
+      'Your appointment has been scheduled.':
+          'Votre rendez-vous a été planifié.',
+      'Service started': 'Intervention commencée',
+      'Your technician has started the service.':
+          'Le technicien a commencé l’intervention.',
+      'Service completed': 'Intervention terminée',
+      'Your service request is complete.':
+          'Votre demande d’intervention est terminée.',
+      'Job completed': 'Travail terminé',
+      'The service request has been marked complete.':
+          'La demande d’intervention a été marquée comme terminée.',
+      'Request cancelled': 'Demande annulée',
+      'A service request was cancelled.':
+          'Une demande d’intervention a été annulée.',
+      'Quote and time proposed': 'Devis et créneau proposés',
+      'Review the technician quote and proposed appointment.':
+          'Consultez le devis du technicien et le rendez-vous proposé.',
+      'Quote accepted': 'Devis accepté',
+      'The customer accepted your quote.': 'Le client a accepté votre devis.',
+      'Quote declined': 'Devis refusé',
+      'The customer declined your quote.': 'Le client a refusé votre devis.',
+      'Search services': 'Rechercher des services',
+      'No services match your search.':
+          'Aucun service ne correspond à votre recherche.',
+      'Select every service for which you work.':
+          'Sélectionnez tous les services que vous proposez.',
+      'Search product categories': 'Rechercher des catégories de produits',
+      'No categories match your search.':
+          'Aucune catégorie ne correspond à votre recherche.',
+      'Select all the types of products you supply.':
+          'Sélectionnez tous les types de produits que vous fournissez.',
+      'CREATE CUSTOMER ACCOUNT': 'CRÉER UN COMPTE CLIENT',
+      'CREATE TECHNICIAN ACCOUNT': 'CRÉER UN COMPTE TECHNICIEN',
+      'CREATE SUPPLIER ACCOUNT': 'CRÉER UN COMPTE FOURNISSEUR',
+      'Enter a valid Cameroon phone number.':
+          'Saisissez un numéro de téléphone camerounais valide.',
+      'Enter a valid additional phone number.':
+          'Saisissez un numéro de téléphone supplémentaire valide.',
+      'Add at least one uppercase letter.':
+          'Ajoutez au moins une lettre majuscule.',
+      'Add at least one lowercase letter.':
+          'Ajoutez au moins une lettre minuscule.',
+      'Add at least one number.': 'Ajoutez au moins un chiffre.',
+      'Could not update notification status. Please try again.':
+          'Impossible de mettre à jour la notification. Veuillez réessayer.',
+      'The checkout service returned an invalid response.':
+          'Le service de paiement a renvoyé une réponse invalide.',
+      'The checkout service returned an invalid payment link.':
+          'Le service de paiement a renvoyé un lien invalide.',
+      'The payment service returned an invalid status.':
+          'Le service de paiement a renvoyé un statut invalide.',
+      'The checkout service returned an invalid recovery response.':
+          'Le service de paiement a renvoyé une réponse de récupération invalide.',
+      'The payment service is not configured.':
+          'Le service de paiement n’est pas configuré.',
+      'Payment request failed. Please try again.':
+          'La demande de paiement a échoué. Veuillez réessayer.',
+      'The payment service is unavailable. Please check your connection and try again.':
+          'Le service de paiement est indisponible. Vérifiez votre connexion et réessayez.',
+      'paid': 'payé',
+      'unpaid': 'non payé',
+      'refunded': 'remboursé',
+      'pending': 'en attente',
+      'confirmed': 'confirmé',
+      'shipped': 'expédié',
+      'delivered': 'livré',
+      'cancelled': 'annulé',
+      'in progress': 'en cours',
+      'A cart item is unavailable for online checkout. Remove it and add a listed product.':
+          'Un article du panier n’est pas disponible pour le paiement en ligne. Retirez-le et ajoutez un produit en vente.',
+      'A separate certificate or license is required for every selected service.':
+          'Un certificat ou une licence distincte est requis pour chaque service sélectionné.',
+      'Added to cart.': 'Ajouté au panier.',
+      'Admin changes are checked against your Supabase Admin profile.':
+          'Les autorisations d’administration sont vérifiées avec votre profil Admin Supabase.',
+      'Awaiting customer payment.': 'En attente du paiement du client.',
+      'Back': 'Retour',
+      'Back to edit signup details':
+          'Retour à la modification des informations',
+      'Changes requested': 'Modifications demandées',
+      'Choose the product categories you supply.':
+          'Choisissez les catégories de produits que vous fournissez.',
+      'Choose your services and location':
+          'Choisissez vos services et votre emplacement',
+      'Company': 'Entreprise',
+      'Company documents are required after signup and admin review may take up to 24 hours.':
+          'Les documents de l’entreprise sont requis après l’inscription. La vérification administrative peut prendre jusqu’à 24 heures.',
+      'Could not open the Fapshi payment page.':
+          'Impossible d’ouvrir la page de paiement Fapshi.',
+      'Could not open the payment page. Tap CHECKOUT to check payment status or try opening the link again.':
+          'Impossible d’ouvrir la page de paiement. Appuyez sur PASSER AU PAIEMENT pour vérifier le statut ou réessayez d’ouvrir le lien.',
+      'Could not start checkout. Please try again.':
+          'Impossible de démarrer le paiement. Veuillez réessayer.',
+      'Customers will find you by skill and town.':
+          'Les clients vous trouveront selon vos compétences et votre ville.',
+      'Documents submitted': 'Documents envoyés',
+      'In stock': 'En stock',
+      'Payment failed. No payment was confirmed.':
+          'Le paiement a échoué. Aucun paiement n’a été confirmé.',
+      'Payment is still pending.': 'Le paiement est toujours en attente.',
+      'Phone': 'Téléphone',
+      'Products and business location':
+          'Produits et emplacement de l’entreprise',
+      'REOPEN PAYMENT PAGE': 'RÉOUVRIR LA PAGE DE PAIEMENT',
+      'RESUME CHECKOUT': 'REPRENDRE LE PAIEMENT',
+      'Review business documents': 'Vérifier les documents professionnels',
+      'Review technician and supplier verification applications.':
+          'Vérifier les demandes de vérification des techniciens et fournisseurs.',
+      'Review your details': 'Vérifiez vos informations',
+      'Secure your account': 'Sécurisez votre compte',
+      'Sign out': 'Se déconnecter',
+      'Step {step} of {count}: {title}': 'Étape {step} sur {count} : {title}',
+      'We could not check your company approval. Access stays limited until verification status can be confirmed.':
+          'Impossible de vérifier l’approbation de votre entreprise. L’accès restera limité jusqu’à confirmation du statut.',
+      'Where can customers find you?':
+          'Où les clients peuvent-ils vous trouver ?',
+      'Your location helps us show nearby services.':
+          'Votre emplacement nous aide à afficher les services à proximité.',
+      'Your pending checkout was restored.':
+          'Votre paiement en attente a été restauré.',
+      'You have a checkout in progress. Restore it to check payment or reopen the payment page.':
+          'Un paiement est en cours. Restaurez-le pour vérifier le paiement ou rouvrir la page de paiement.',
+    };
+    String result = language == 'Français'
+        ? (french[key] ?? additionalFrench[key] ?? key)
+        : key;
     params?.forEach((name, value) {
       result = result.replaceAll('{$name}', value);
     });
     return result;
+  }
+
+  String trError(String message) {
+    final translated = tr(message);
+    if (isFrench && translated == message) {
+      return tr('Something went wrong. Please try again.');
+    }
+    return translated;
   }
 
   Future<void> loadSettings() async {
@@ -2701,6 +3289,10 @@ class ServiceRequestData {
   final String customerPhone;
   final String technicianName;
   final String technicianPhone;
+  final double? quoteAmount;
+  final String? quoteNote;
+  final String quoteStatus;
+  final DateTime? scheduledAt;
   bool hasReview;
 
   ServiceRequestData({
@@ -2715,6 +3307,10 @@ class ServiceRequestData {
     required this.customerPhone,
     required this.technicianName,
     required this.technicianPhone,
+    this.quoteAmount,
+    this.quoteNote,
+    this.quoteStatus = 'none',
+    this.scheduledAt,
     this.hasReview = false,
   });
 
@@ -2733,6 +3329,10 @@ class ServiceRequestData {
       customerPhone: (row['customer_phone'] as String?) ?? '',
       technicianName: (row['technician_name'] as String?) ?? '',
       technicianPhone: (row['technician_phone'] as String?) ?? '',
+      quoteAmount: (row['quote_amount'] as num?)?.toDouble(),
+      quoteNote: row['quote_note'] as String?,
+      quoteStatus: (row['quote_status'] as String?) ?? 'none',
+      scheduledAt: DateTime.tryParse('${row['scheduled_at']}')?.toLocal(),
     );
   }
 }
@@ -2836,6 +3436,10 @@ class TechnicianData {
   final bool certified;
   final String imagePath;
   final String? imageUrl;
+  final bool isOnline;
+  final bool isAvailable;
+  final bool isBusy;
+  final DateTime? lastSeenAt;
 
   const TechnicianData({
     this.id,
@@ -2849,9 +3453,29 @@ class TechnicianData {
     required this.certified,
     required this.imagePath,
     this.imageUrl,
+    this.isOnline = false,
+    this.isAvailable = true,
+    this.isBusy = false,
+    this.lastSeenAt,
   });
 
-  TechnicianData copyWith({bool? certified}) => TechnicianData(
+  bool get isCurrentlyOnline {
+    final seen = lastSeenAt;
+    if (!isOnline || seen == null) return false;
+    final age = DateTime.now().toUtc().difference(seen.toUtc());
+    return age >= Duration.zero && age <= const Duration(minutes: 2);
+  }
+
+  bool get isCurrentlyAvailable => isCurrentlyOnline && isAvailable && !isBusy;
+
+  TechnicianData copyWith({
+    bool? certified,
+    bool? isOnline,
+    bool? isAvailable,
+    bool? isBusy,
+    DateTime? lastSeenAt,
+    bool clearPresence = false,
+  }) => TechnicianData(
     id: id,
     name: name,
     services: services,
@@ -2863,6 +3487,10 @@ class TechnicianData {
     certified: certified ?? this.certified,
     imagePath: imagePath,
     imageUrl: imageUrl,
+    isOnline: clearPresence ? false : isOnline ?? this.isOnline,
+    isAvailable: clearPresence ? true : isAvailable ?? this.isAvailable,
+    isBusy: clearPresence ? false : isBusy ?? this.isBusy,
+    lastSeenAt: clearPresence ? null : lastSeenAt ?? this.lastSeenAt,
   );
 
   ImageProvider? get image {

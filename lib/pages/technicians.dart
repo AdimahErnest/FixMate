@@ -19,20 +19,23 @@ class TechniciansPage extends StatefulWidget {
 class _TechniciansPageState extends State<TechniciansPage> {
   String? selectedService;
   String? selectedTown;
-  
-    String query = '';
+
+  String query = '';
+  bool onlyAvailableNow = false;
 
   bool matchesQuery(TechnicianData technician) {
     final words = query.split(' ').where((w) => w.isNotEmpty).toList();
     if (words.isEmpty) return true;
     final tr = context.read<AppState>().tr;
-    final haystack = normalizeSearch([
-      technician.name,
-      technician.town,
-      technician.region,
-      ...technician.services,
-      ...technician.services.map(tr),
-    ].join(' '));
+    final haystack = normalizeSearch(
+      [
+        technician.name,
+        technician.town,
+        technician.region,
+        ...technician.services,
+        ...technician.services.map(tr),
+      ].join(' '),
+    );
     return words.every((word) => haystack.contains(word));
   }
 
@@ -47,23 +50,31 @@ class _TechniciansPageState extends State<TechniciansPage> {
 
   List<TechnicianData> filterTechnicians(List<TechnicianData> all) {
     final wanted = selectedService?.toLowerCase();
-    return all.where((technician) {
-      final serviceMatches = wanted == null ||
+    final filtered = all.where((technician) {
+      final serviceMatches =
+          wanted == null ||
           technician.services.any((s) => s.toLowerCase().contains(wanted));
       final locationMatches =
           selectedTown == null || technician.town == selectedTown;
-            if (!serviceMatches || !locationMatches) return false;
+      if (!serviceMatches || !locationMatches) return false;
+      if (onlyAvailableNow && !technician.isCurrentlyAvailable) return false;
       return matchesQuery(technician);
     }).toList();
+    filtered.sort((a, b) {
+      if (a.isCurrentlyAvailable == b.isCurrentlyAvailable) return 0;
+      return a.isCurrentlyAvailable ? -1 : 1;
+    });
+    return filtered;
   }
 
   Future<void> chooseService() async {
     final state = context.read<AppState>();
-    final allServices = state.technicianList
-        .expand((technician) => technician.services)
-        .toSet()
-        .toList()
-      ..sort();
+    final allServices =
+        state.technicianList
+            .expand((technician) => technician.services)
+            .toSet()
+            .toList()
+          ..sort();
 
     final choice = await showModalBottomSheet<String>(
       context: context,
@@ -125,7 +136,7 @@ class _TechniciansPageState extends State<TechniciansPage> {
     final firstLoad = state.techniciansLoading && state.technicianList.isEmpty;
 
     return Scaffold(
-            appBar: FixMateAppBar(
+      appBar: FixMateAppBar(
         title: t('Technicians'),
         suggestions: const ['Search technician'],
         onSearchChanged: (value) => setState(() => query = value),
@@ -143,7 +154,9 @@ class _TechniciansPageState extends State<TechniciansPage> {
                     onPressed: chooseService,
                     icon: const Icon(Icons.handyman_outlined),
                     label: Text(
-                      selectedService == null ? t('Service') : t(selectedService!),
+                      selectedService == null
+                          ? t('Service')
+                          : t(selectedService!),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
@@ -157,6 +170,16 @@ class _TechniciansPageState extends State<TechniciansPage> {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilterChip(
+                label: Text(t('Available now')),
+                selected: onlyAvailableNow,
+                onSelected: (selected) =>
+                    setState(() => onlyAvailableNow = selected),
+              ),
             ),
             if (selectedService != null || selectedTown != null)
               Align(
@@ -174,7 +197,9 @@ class _TechniciansPageState extends State<TechniciansPage> {
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Text(
-                    t('Showing demo technicians. Real technicians appear here once they sign up.'),
+                    t(
+                      'Showing demo technicians. Real technicians appear here once they sign up.',
+                    ),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ),
@@ -199,8 +224,6 @@ class _TechniciansPageState extends State<TechniciansPage> {
     );
   }
 }
-
-
 
 class TechnicianCard extends StatelessWidget {
   final TechnicianData technician;
@@ -228,12 +251,18 @@ class TechnicianCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
-                    technician.name,
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        technician.name,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      TechnicianAvailability(technician: technician),
+                    ],
                   ),
                 ),
                 if (technician.certified) const CertifiedBadge(),
@@ -249,7 +278,9 @@ class TechnicianCard extends StatelessWidget {
                 const Icon(Icons.star, size: 18, color: FixMateTheme.gold),
                 const SizedBox(width: 4),
                 Text(
-                  technician.rating > 0 ? technician.rating.toString() : t('New'),
+                  technician.rating > 0
+                      ? technician.rating.toString()
+                      : t('New'),
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ],
@@ -271,7 +302,8 @@ class TechnicianCard extends StatelessWidget {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => TechnicianProfilePage(technician: technician),
+                      builder: (_) =>
+                          TechnicianProfilePage(technician: technician),
                     ),
                   );
                 },
@@ -284,7 +316,6 @@ class TechnicianCard extends StatelessWidget {
     );
   }
 }
- 
 
 class TechnicianProfilePage extends StatefulWidget {
   final TechnicianData technician;
@@ -295,12 +326,55 @@ class TechnicianProfilePage extends StatefulWidget {
   State<TechnicianProfilePage> createState() => _TechnicianProfilePageState();
 }
 
+class TechnicianAvailability extends StatelessWidget {
+  const TechnicianAvailability({super.key, required this.technician});
+
+  final TechnicianData technician;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!technician.isCurrentlyOnline) return const SizedBox.shrink();
+    final t = context.watch<AppState>().tr;
+    final available = technician.isCurrentlyAvailable;
+    final color = available ? Colors.green : Colors.red;
+    final label = available
+        ? t('Available now')
+        : technician.isBusy
+        ? t('Serving a customer')
+        : t('Not accepting requests');
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(color: color.withValues(alpha: .75), blurRadius: 9),
+            ],
+          ),
+        ),
+        const SizedBox(width: 7),
+        Text(label, style: TextStyle(color: color, fontSize: 12)),
+      ],
+    );
+  }
+}
+
 class _TechnicianProfilePageState extends State<TechnicianProfilePage> {
   late String selectedService;
   final detailsController = TextEditingController();
   bool sending = false;
 
-  TechnicianData get tech => widget.technician;
+  TechnicianData get tech {
+    final current = context.read<AppState>().technicianList.where(
+      (technician) => technician.id == widget.technician.id,
+    );
+    return current.isEmpty ? widget.technician : current.first;
+  }
 
   List<String> get serviceOptions =>
       tech.services.isEmpty ? const ['General'] : tech.services;
@@ -324,9 +398,15 @@ class _TechnicianProfilePageState extends State<TechnicianProfilePage> {
 
     final technicianId = tech.id;
     if (technicianId == null) {
-      messenger.showSnackBar(SnackBar(
-        content: Text(t('This is a demo profile. Requests can only be sent to real technicians.')),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            t(
+              'This is a demo profile. Requests can only be sent to real technicians.',
+            ),
+          ),
+        ),
+      );
       return;
     }
 
@@ -348,28 +428,41 @@ class _TechnicianProfilePageState extends State<TechnicianProfilePage> {
     setState(() => sending = false);
 
     if (ok) {
-      messenger.showSnackBar(SnackBar(
-        content: Text('${t('Service request sent successfully.')} ${t(selectedService)}'),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            '${t('Service request sent successfully.')} ${t(selectedService)}',
+          ),
+        ),
+      );
       detailsController.clear();
     } else {
-      messenger.showSnackBar(SnackBar(
-        content: Text(t('Could not send your request. Please try again.')),
-      ));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(t('Could not send your request. Please try again.')),
+        ),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final t = context.watch<AppState>().tr;
-    final image = tech.image;
-    final ratingText = tech.rating > 0
-        ? '${tech.rating.toStringAsFixed(1)} (${tech.ratingCount}) ★'
+    final state = context.watch<AppState>();
+    final t = state.tr;
+    final currentTechnician = state.technicianList.where(
+      (technician) => technician.id == widget.technician.id,
+    );
+    final displayedTech = currentTechnician.isEmpty
+        ? widget.technician
+        : currentTechnician.first;
+    final image = displayedTech.image;
+    final ratingText = displayedTech.rating > 0
+        ? '${displayedTech.rating.toStringAsFixed(1)} (${displayedTech.ratingCount}) ★'
         : t('New');
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(tech.name),
+        title: Text(displayedTech.name),
         actions: const [LanguageButton(), ThemeButton()],
       ),
       body: SingleChildScrollView(
@@ -381,7 +474,9 @@ class _TechnicianProfilePageState extends State<TechnicianProfilePage> {
               child: CircleAvatar(
                 radius: 46,
                 backgroundImage: image,
-                child: image == null ? const Icon(Icons.person, size: 46) : null,
+                child: image == null
+                    ? const Icon(Icons.person, size: 46)
+                    : null,
               ),
             ),
             const SizedBox(height: 14),
@@ -390,28 +485,29 @@ class _TechnicianProfilePageState extends State<TechnicianProfilePage> {
               children: [
                 Flexible(
                   child: Text(
-                    tech.name,
+                    displayedTech.name,
                     textAlign: TextAlign.center,
-                    style: Theme.of(context)
-                        .textTheme
-                        .headlineSmall
-                        ?.copyWith(fontWeight: FontWeight.bold),
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
-                if (tech.certified) ...[
+                if (displayedTech.certified) ...[
                   const SizedBox(width: 5),
                   const CertifiedBadge(),
                 ],
               ],
             ),
             const SizedBox(height: 8),
+            Center(child: TechnicianAvailability(technician: displayedTech)),
+            const SizedBox(height: 8),
             Center(
               child: Text(
-                '${tech.town}  •  $ratingText  •  ${tech.jobs} ${t('jobs completed')}',
+                '${displayedTech.town}  •  $ratingText  •  ${displayedTech.jobs} ${t('jobs completed')}',
                 textAlign: TextAlign.center,
               ),
             ),
-            if (tech.certified) ...[
+            if (displayedTech.certified) ...[
               const SizedBox(height: 12),
               Center(
                 child: Chip(
@@ -423,10 +519,9 @@ class _TechnicianProfilePageState extends State<TechnicianProfilePage> {
             const SizedBox(height: 28),
             Text(
               t('Services provided'),
-              style: Theme.of(context)
-                  .textTheme
-                  .titleLarge
-                  ?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 10),
             Wrap(
@@ -439,10 +534,9 @@ class _TechnicianProfilePageState extends State<TechnicianProfilePage> {
             const SizedBox(height: 28),
             Text(
               t('Request this technician'),
-              style: Theme.of(context)
-                  .textTheme
-                  .titleLarge
-                  ?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(

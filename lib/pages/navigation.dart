@@ -53,13 +53,11 @@ class _MainNavigationState extends State<MainNavigation>
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+    final t = state.tr;
     final isAuthenticatedSupplier =
         state.userRole == 'Supplier' && supabase.auth.currentUser != null;
-    if (isAuthenticatedSupplier &&
-        state.businessVerificationLoading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+    if (isAuthenticatedSupplier && state.businessVerificationLoading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (isAuthenticatedSupplier && state.businessVerificationLoadFailed) {
       return Scaffold(
@@ -69,14 +67,16 @@ class _MainNavigationState extends State<MainNavigation>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  'We could not check your company approval. Access stays limited until verification status can be confirmed.',
+                Text(
+                  t(
+                    'We could not check your company approval. Access stays limited until verification status can be confirmed.',
+                  ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 12),
                 FilledButton(
                   onPressed: state.loadBusinessVerification,
-                  child: const Text('Retry'),
+                  child: Text(t('Retry')),
                 ),
                 TextButton(
                   onPressed: () async {
@@ -88,7 +88,7 @@ class _MainNavigationState extends State<MainNavigation>
                       );
                     }
                   },
-                  child: const Text('Sign out'),
+                  child: Text(t('Sign out')),
                 ),
               ],
             ),
@@ -96,8 +96,7 @@ class _MainNavigationState extends State<MainNavigation>
         ),
       );
     }
-    if (isAuthenticatedSupplier &&
-        !state.hasApprovedBusinessDocuments) {
+    if (isAuthenticatedSupplier && !state.hasApprovedBusinessDocuments) {
       return const BusinessVerificationPage();
     }
 
@@ -128,9 +127,8 @@ class _MainNavigationState extends State<MainNavigation>
                       await Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (_) => const BusinessVerificationPage(
-                            allowSkip: true,
-                          ),
+                          builder: (_) =>
+                              const BusinessVerificationPage(allowSkip: true),
                         ),
                       );
                     }
@@ -152,7 +150,8 @@ class _MainNavigationState extends State<MainNavigation>
                           child: Text(
                             state.hasApprovedBusinessDocuments
                                 ? 'Subscribe to display your blue verified badge.'
-                                : state.businessVerificationStatus == 'submitted'
+                                : state.businessVerificationStatus ==
+                                      'submitted'
                                 ? 'Documents are under review. Your verified badge appears after approval and subscription.'
                                 : state.businessVerificationStatus == 'rejected'
                                 ? 'Changes were requested for your verification documents. Tap to review the admin note and resubmit.'

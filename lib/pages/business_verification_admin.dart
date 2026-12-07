@@ -20,12 +20,16 @@ class _BusinessVerificationAdminPageState
   final Set<String> busy = {};
 
   String documentLabel(Map<String, dynamic> document) {
+    final t = context.read<AppState>().tr;
     final type = document['document_type'] as String? ?? 'Document';
     final serviceName = document['service_name'] as String?;
     if (type == 'technician_license' && serviceName != null) {
-      return 'Certificate or license — $serviceName';
+      return t(
+        'Certificate or license: {service}',
+        params: {'service': serviceName},
+      );
     }
-    return switch (type) {
+    final label = switch (type) {
       'criminal_record' => 'Criminal record document',
       'government_id_front' => 'Government ID card (front)',
       'government_id_back' => 'Government ID card (back)',
@@ -35,6 +39,7 @@ class _BusinessVerificationAdminPageState
       'tax_identification' => 'Tax identification document',
       _ => type.replaceAll('_', ' '),
     };
+    return t(label);
   }
 
   @override
@@ -59,9 +64,10 @@ class _BusinessVerificationAdminPageState
         loading = false;
       });
     } catch (e) {
+      debugPrint('Load business verification review failed: $e');
       if (!mounted) return;
       setState(() {
-        error = e.toString();
+        error = 'Something went wrong. Please try again.';
         loading = false;
       });
     }
@@ -80,34 +86,39 @@ class _BusinessVerificationAdminPageState
         _message('Could not open this private document.');
       }
     } catch (e) {
-      if (mounted) _message('Could not open this private document: $e');
+      if (mounted) {
+        debugPrint('Open verification document failed: $e');
+        _message('Could not open this private document.');
+      }
     }
   }
 
   Future<String?> askForRejectionNote() async {
+    final t = context.read<AppState>().tr;
     final controller = TextEditingController();
     final note = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Request changes'),
+        title: Text(t('Request changes')),
         content: TextField(
           controller: controller,
           maxLines: 3,
           maxLength: 500,
-          decoration: const InputDecoration(
-            labelText: 'Explain what needs correction',
-            helperText:
-                'Name each document and describe the correction needed.',
+          decoration: InputDecoration(
+            labelText: t('Explain what needs correction'),
+            helperText: t(
+              'Name each document and describe the correction needed.',
+            ),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: Text(t('Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, controller.text.trim()),
-            child: const Text('Send request'),
+            child: Text(t('Send request')),
           ),
         ],
       ),
@@ -133,21 +144,26 @@ class _BusinessVerificationAdminPageState
         );
       }
     } catch (e) {
-      if (mounted) _message(e.toString());
+      debugPrint('Review business verification failed: $e');
+      if (mounted) _message('Something went wrong. Please try again.');
     } finally {
       if (mounted) setState(() => busy.remove(userId));
     }
   }
 
   void _message(String text) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    final translated = context.read<AppState>().tr(text);
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(translated)));
   }
 
   @override
   Widget build(BuildContext context) {
+    final t = context.watch<AppState>().tr;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Business document reviews'),
+        title: Text(t('Business document reviews')),
         actions: [
           IconButton(
             onPressed: loading ? null : refresh,
@@ -164,12 +180,9 @@ class _BusinessVerificationAdminPageState
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(error!, textAlign: TextAlign.center),
+                    Text(t(error!), textAlign: TextAlign.center),
                     const SizedBox(height: 12),
-                    FilledButton(
-                      onPressed: refresh,
-                      child: const Text('Retry'),
-                    ),
+                    FilledButton(onPressed: refresh, child: Text(t('Retry'))),
                   ],
                 ),
               ),
@@ -178,7 +191,7 @@ class _BusinessVerificationAdminPageState
           ? ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                const Center(child: Text('No business documents need review.')),
+                Center(child: Text(t('No business documents need review.'))),
                 _auditLog(),
               ],
             )
@@ -209,13 +222,17 @@ class _BusinessVerificationAdminPageState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Recent verification audit',
+            context.read<AppState>().tr('Recent verification audit'),
             style: Theme.of(context).textTheme.titleLarge,
           ),
           if (auditEvents.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 8),
-              child: Text('No verification audit events yet.'),
+              child: Text(
+                context.read<AppState>().tr(
+                  'No verification audit events yet.',
+                ),
+              ),
             )
           else
             for (final event in auditEvents)
@@ -237,6 +254,7 @@ class _BusinessVerificationAdminPageState
   );
 
   Widget _applicationCard(Map<String, dynamic> application) {
+    final t = context.read<AppState>().tr;
     final userId = application['user_id'] as String;
     final isBusy = busy.contains(userId);
     final isSubmitted = application['status'] == 'submitted';
@@ -251,7 +269,7 @@ class _BusinessVerificationAdminPageState
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              application['full_name'] as String? ?? 'Business account',
+              application['full_name'] as String? ?? t('Business account'),
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 4),
@@ -259,23 +277,35 @@ class _BusinessVerificationAdminPageState
               '${application['role'] ?? ''} · ${application['email'] ?? ''}',
             ),
             Text(
-              'Status: ${application['status'] ?? 'submitted'}'
-              '${application['submitted_at'] is String ? ' · Submitted ${application['submitted_at']}' : ''}',
+              '${t('Status')}: ${t(application['status'] as String? ?? 'submitted')}'
+              '${application['submitted_at'] is String ? ' · ${t('Submitted')} ${application['submitted_at']}' : ''}',
             ),
             if (application['tax_identification_number'] is String) ...[
               const SizedBox(height: 4),
               Text(
-                'Tax identification number: ${application['tax_identification_number']}',
+                t(
+                  'Tax identification number: {number}',
+                  params: {
+                    'number': '${application['tax_identification_number']}',
+                  },
+                ),
               ),
             ],
             if (application['review_note'] is String) ...[
               const SizedBox(height: 4),
-              Text('Previous note: ${application['review_note']}'),
+              Text(
+                t(
+                  'Previous note: {note}',
+                  params: {'note': '${application['review_note']}'},
+                ),
+              ),
             ],
             const SizedBox(height: 10),
             if (!isSubmitted)
-              const Text(
-                'Waiting for the provider to resubmit corrected documents. Review actions are disabled until then.',
+              Text(
+                t(
+                  'Waiting for the provider to resubmit corrected documents. Review actions are disabled until then.',
+                ),
               ),
             for (final document in documents)
               ListTile(
@@ -283,7 +313,7 @@ class _BusinessVerificationAdminPageState
                 leading: const Icon(Icons.description_outlined),
                 title: Text(documentLabel(document)),
                 trailing: IconButton(
-                  tooltip: 'Open secure document',
+                  tooltip: t('Open secure document'),
                   onPressed: () =>
                       openDocument(document['storage_path'] as String),
                   icon: const Icon(Icons.open_in_new),
@@ -302,7 +332,7 @@ class _BusinessVerificationAdminPageState
                           if (note == null || note.isEmpty || !mounted) return;
                           await review(userId, 'rejected', note: note);
                         },
-                  child: const Text('Request changes'),
+                  child: Text(t('Request changes')),
                 ),
                 FilledButton(
                   onPressed: isBusy || !isSubmitted
@@ -314,7 +344,7 @@ class _BusinessVerificationAdminPageState
                           height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Text('Approve documents'),
+                      : Text(t('Approve documents')),
                 ),
               ],
             ),

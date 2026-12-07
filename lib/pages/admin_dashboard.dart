@@ -47,9 +47,10 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
         loading = false;
       });
     } catch (e) {
+      debugPrint('Load admin dashboard failed: $e');
       if (!mounted) return;
       setState(() {
-        error = e.toString();
+        error = 'Something went wrong. Please try again.';
         loading = false;
       });
     }
@@ -81,7 +82,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(error!, textAlign: TextAlign.center),
+                    Text(t(error!), textAlign: TextAlign.center),
                     const SizedBox(height: 12),
                     OutlinedButton(onPressed: refresh, child: Text(t('Retry'))),
                   ],
@@ -95,8 +96,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   Text(
                     t('Platform overview'),
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Text(t('Manage platform operations and approvals.')),
@@ -116,7 +117,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       ),
                       _StatCard(
                         label: t('Open reports'),
-                        value: '${reports.where((row) => row['status'] == 'open').length}',
+                        value:
+                            '${reports.where((row) => row['status'] == 'open').length}',
                         icon: Icons.report_problem_outlined,
                       ),
                       _StatCard(
@@ -126,7 +128,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       ),
                       _StatCard(
                         label: t('Suspended accounts'),
-                        value: '${accounts.where((row) => row['account_status'] == 'suspended').length}',
+                        value:
+                            '${accounts.where((row) => row['account_status'] == 'suspended').length}',
                         icon: Icons.person_off_outlined,
                       ),
                     ],
@@ -135,8 +138,8 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                   Text(
                     t('Management'),
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 10),
                   _ToolTile(
@@ -166,8 +169,7 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) =>
-                            const BusinessVerificationAdminPage(),
+                        builder: (_) => const BusinessVerificationAdminPage(),
                       ),
                     ),
                   ),
@@ -177,11 +179,16 @@ class _AdminDashboardPageState extends State<AdminDashboardPage> {
                       padding: const EdgeInsets.all(14),
                       child: Row(
                         children: [
-                          const Icon(Icons.shield_outlined, color: FixMateTheme.gold),
+                          const Icon(
+                            Icons.shield_outlined,
+                            color: FixMateTheme.gold,
+                          ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              t('Admin changes are checked against your Supabase Admin profile.'),
+                              t(
+                                'Admin changes are checked against your Supabase Admin profile.',
+                              ),
                             ),
                           ),
                         ],
@@ -216,7 +223,10 @@ class _StatCard extends StatelessWidget {
           children: [
             Icon(icon, color: FixMateTheme.gold, size: 28),
             const SizedBox(height: 12),
-            Text(value, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+            Text(
+              value,
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 6),
             Text(label, style: Theme.of(context).textTheme.bodyMedium),
           ],
@@ -241,16 +251,16 @@ class _ToolTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-        margin: const EdgeInsets.only(bottom: 10),
-        child: ListTile(
-          leading: CircleAvatar(
-            backgroundColor: FixMateTheme.gold.withValues(alpha: .15),
-            child: Icon(icon, color: FixMateTheme.gold),
-          ),
-          title: Text(title),
-          subtitle: Text(subtitle),
-          trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-          onTap: onTap,
-        ),
-      );
+    margin: const EdgeInsets.only(bottom: 10),
+    child: ListTile(
+      leading: CircleAvatar(
+        backgroundColor: FixMateTheme.gold.withValues(alpha: .15),
+        child: Icon(icon, color: FixMateTheme.gold),
+      ),
+      title: Text(title),
+      subtitle: Text(subtitle),
+      trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+      onTap: onTap,
+    ),
+  );
 }

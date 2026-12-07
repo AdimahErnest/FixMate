@@ -53,9 +53,10 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
         );
       }
     } catch (error) {
+      debugPrint('Report product failed: $error');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+          SnackBar(content: Text(t('Something went wrong. Please try again.'))),
         );
       }
     }
@@ -93,11 +94,16 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
             child: images.isEmpty
                 ? ColoredBox(
                     color: FixMateTheme.gold.withValues(alpha: .12),
-                    child: Icon(product.icon, size: 90, color: FixMateTheme.gold),
+                    child: Icon(
+                      product.icon,
+                      size: 90,
+                      color: FixMateTheme.gold,
+                    ),
                   )
                 : PageView.builder(
                     itemCount: images.length,
-                    onPageChanged: (index) => setState(() => imageIndex = index),
+                    onPageChanged: (index) =>
+                        setState(() => imageIndex = index),
                     itemBuilder: (context, index) => Image.network(
                       images[index],
                       fit: BoxFit.cover,
@@ -141,16 +147,16 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 Text(
                   t(product.name),
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   '${product.price.toStringAsFixed(0)} FCFA',
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        color: FixMateTheme.gold,
-                        fontWeight: FontWeight.bold,
-                      ),
+                    color: FixMateTheme.gold,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 14),
                 Wrap(
@@ -178,8 +184,8 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 Text(
                   t('Description'),
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Text(
@@ -191,13 +197,16 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 Text(
                   t('Supplier'),
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    const Icon(Icons.storefront_outlined, color: FixMateTheme.gold),
+                    const Icon(
+                      Icons.storefront_outlined,
+                      color: FixMateTheme.gold,
+                    ),
                     const SizedBox(width: 8),
                     Expanded(child: Text(product.supplierName)),
                     if (product.supplierRatingCount > 0)
@@ -214,9 +223,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                       onPressed: () {
                         state.addToCart(product);
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(t('Added to cart.')),
-                          ),
+                          SnackBar(content: Text(t('Added to cart.'))),
                         );
                       },
                       icon: const Icon(Icons.add_shopping_cart),

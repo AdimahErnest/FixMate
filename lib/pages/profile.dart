@@ -21,23 +21,25 @@ class ProfilePage extends StatelessWidget {
     final state = context.watch<AppState>();
     final t = state.tr;
     return Scaffold(
-      appBar: FixMateAppBar(
-        title: t('My Profile'),
-      ),
+      appBar: FixMateAppBar(title: t('My Profile')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
-            state.profileImageBytes == null ?
-                CircleAvatar(
-  radius: 45,
-  backgroundColor: FixMateTheme.gold,
-  backgroundImage: state.profileImage,
-  child: state.profileImage == null
-      ? const Icon(Icons.person, size: 48, color: Colors.white)
-      : null,
-): 
-             CircleAvatar(
+            state.profileImageBytes == null
+                ? CircleAvatar(
+                    radius: 45,
+                    backgroundColor: FixMateTheme.gold,
+                    backgroundImage: state.profileImage,
+                    child: state.profileImage == null
+                        ? const Icon(
+                            Icons.person,
+                            size: 48,
+                            color: Colors.white,
+                          )
+                        : null,
+                  )
+                : CircleAvatar(
                     radius: 45,
                     backgroundImage: MemoryImage(state.profileImageBytes!),
                   ),
@@ -59,11 +61,7 @@ class ProfilePage extends StatelessWidget {
 
             const SizedBox(height: 6),
 
-            Chip(
-              label: Text(
-                t(state.userRole),
-              ),
-            ),
+            Chip(label: Text(t(state.userRole))),
 
             const SizedBox(height: 25),
 
@@ -100,50 +98,53 @@ class ProfilePage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 10),
-             if (state.userRole == 'Customer' || state.userRole == 'Technician') ...[
-  SizedBox(
-    width: double.infinity,
-    child: FilledButton.tonalIcon(
-      onPressed: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const RequestsPage()),
-      ),
-      icon: const Icon(Icons.assignment_outlined),
-      label: Text(t('My Requests')),
-    ),
-  ),
-  const SizedBox(height: 10),
-],
+            if (state.userRole == 'Customer' ||
+                state.userRole == 'Technician') ...[
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.tonalIcon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const RequestsPage()),
+                  ),
+                  icon: const Icon(Icons.assignment_outlined),
+                  label: Text(t('My Requests')),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
 
-if (state.userRole == 'Supplier') ...[
-  SizedBox(
-    width: double.infinity,
-    child: FilledButton.tonalIcon(
-      onPressed: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const SupplierOrdersPage()),
-      ),
-      icon: const Icon(Icons.inventory_2_outlined),
-      label: Text(t('Orders received')),
-    ),
-  ),
-  const SizedBox(height: 10),
-],
+            if (state.userRole == 'Supplier') ...[
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.tonalIcon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const SupplierOrdersPage(),
+                    ),
+                  ),
+                  icon: const Icon(Icons.inventory_2_outlined),
+                  label: Text(t('Orders received')),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
 
-if (state.userRole != 'Admin') ...[
-  SizedBox(
-    width: double.infinity,
-    child: FilledButton.tonalIcon(
-      onPressed: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const MyOrdersPage()),
-      ),
-      icon: const Icon(Icons.receipt_long_outlined),
-      label: Text(t('My Orders')),
-    ),
-  ),
-  const SizedBox(height: 10),
-],
+            if (state.userRole != 'Admin') ...[
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.tonalIcon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const MyOrdersPage()),
+                  ),
+                  icon: const Icon(Icons.receipt_long_outlined),
+                  label: Text(t('My Orders')),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
 
             SizedBox(
               width: double.infinity,
@@ -155,7 +156,6 @@ if (state.userRole != 'Admin') ...[
                 icon: const Icon(Icons.history),
                 label: Text(t('My Activity')),
               ),
-              
             ),
 
             const SizedBox(height: 20),
@@ -163,21 +163,17 @@ if (state.userRole != 'Admin') ...[
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
-              onPressed: () async {
-  await state.signOutSupabase();
-  if (!context.mounted) return;
-  Navigator.pushAndRemoveUntil(
-    context,
-    MaterialPageRoute(builder: (_) => const LoginPage()),
-    (route) => false,
-  );
-},
-                icon: const Icon(
-                  Icons.logout,
-                ),
-                label: Text(
-                  t('LOG OUT'),
-                ),
+                onPressed: () async {
+                  await state.signOutSupabase();
+                  if (!context.mounted) return;
+                  Navigator.pushAndRemoveUntil(
+                    context,
+                    MaterialPageRoute(builder: (_) => const LoginPage()),
+                    (route) => false,
+                  );
+                },
+                icon: const Icon(Icons.logout),
+                label: Text(t('LOG OUT')),
               ),
             ),
           ],
@@ -202,7 +198,11 @@ class AccountDetails extends StatelessWidget {
           children: [
             _detailRow(Icons.email_outlined, 'Email', state.profileEmail),
             _detailRow(Icons.phone_outlined, 'Tel', state.profilePhone),
-            _detailRow(Icons.location_on_outlined, 'Location', state.profileLocation),
+            _detailRow(
+              Icons.location_on_outlined,
+              'Location',
+              state.profileLocation,
+            ),
             if (state.userRole == 'Technician' || state.userRole == 'Supplier')
               _detailRow(
                 Icons.star_outline,
@@ -224,7 +224,10 @@ class AccountDetails extends StatelessWidget {
         children: [
           Icon(icon, color: FixMateTheme.gold),
           const SizedBox(width: 10),
-          Text('$label: ', style: const TextStyle(fontWeight: FontWeight.bold)),
+          Text(
+            '${t(label)}: ',
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
           Expanded(child: Text(value)),
         ],
       ),
@@ -383,7 +386,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
                               dense: true,
                               leading: const Icon(Icons.photo_library_outlined),
                               title: Text(t('Choose from device')),
-                              onTap: () => pickProfileImage(ImageSource.gallery),
+                              onTap: () =>
+                                  pickProfileImage(ImageSource.gallery),
                             ),
                             ListTile(
                               dense: true,
@@ -429,7 +433,9 @@ class _EditProfilePageState extends State<EditProfilePage> {
           TextField(
             controller: passwordController,
             obscureText: true,
-            decoration: InputDecoration(labelText: t('New password (optional)')),
+            decoration: InputDecoration(
+              labelText: t('New password (optional)'),
+            ),
           ),
           const SizedBox(height: 18),
           FilledButton(
@@ -451,6 +457,58 @@ class _EditProfilePageState extends State<EditProfilePage> {
 class ActivityPage extends StatelessWidget {
   const ActivityPage({super.key});
 
+  String localizedActivity(
+    String entry,
+    String Function(String, {Map<String, String>? params}) t,
+  ) {
+    final posted = RegExp(r'^Posted (.+) for sale$').firstMatch(entry);
+    if (posted != null) {
+      return t('Posted {name} for sale', params: {'name': posted.group(1)!});
+    }
+    final requested = RegExp(r'^Requested (.+)$').firstMatch(entry);
+    if (requested != null) {
+      return t(
+        'Requested {service}',
+        params: {'service': t(requested.group(1)!)},
+      );
+    }
+    final purchased = RegExp(
+      r'^Purchased (\d+) product\(s\)$',
+    ).firstMatch(entry);
+    if (purchased != null) {
+      return t(
+        'Purchased {count} product(s)',
+        params: {'count': purchased.group(1)!},
+      );
+    }
+    final cartAddition = RegExp(
+      r'^Added (.+) from (.+) to cart$',
+    ).firstMatch(entry);
+    if (cartAddition != null) {
+      return t(
+        'Added {product} from {supplier} to cart',
+        params: {
+          'product': cartAddition.group(1)!,
+          'supplier': cartAddition.group(2)!,
+        },
+      );
+    }
+    final purchase = RegExp(
+      r'^New purchase: (\d+) × (.+) from (.+)$',
+    ).firstMatch(entry);
+    if (purchase != null) {
+      return t(
+        'New purchase: {quantity} × {product} from {supplier}',
+        params: {
+          'quantity': purchase.group(1)!,
+          'product': purchase.group(2)!,
+          'supplier': purchase.group(3)!,
+        },
+      );
+    }
+    return t(entry);
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
@@ -468,14 +526,13 @@ class ActivityPage extends StatelessWidget {
               itemBuilder: (_, index) => Card(
                 child: ListTile(
                   leading: const Icon(Icons.bolt, color: FixMateTheme.gold),
-                  title: Text(entries[index]),
+                  title: Text(localizedActivity(entries[index], state.tr)),
                 ),
               ),
             ),
     );
   }
 }
-
 
 class ProfileOption extends StatelessWidget {
   final IconData icon;
@@ -492,18 +549,11 @@ class ProfileOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      margin:
-          const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
-        leading: Icon(
-          icon,
-          color: FixMateTheme.gold,
-        ),
+        leading: Icon(icon, color: FixMateTheme.gold),
         title: Text(title),
-        trailing: const Icon(
-          Icons.arrow_forward_ios,
-          size: 16,
-        ),
+        trailing: const Icon(Icons.arrow_forward_ios, size: 16),
         onTap: onTap,
       ),
     );

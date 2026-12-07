@@ -645,7 +645,7 @@ class _AddProductDialogState extends State<AddProductDialog> {
     } catch (e) {
       ok = false;
       debugPrint('Save product listing failed: $e');
-      error = e.toString().replaceFirst('Exception: ', '');
+      error = t('Could not post the product. Please try again.');
     }
     if (!mounted) return;
 

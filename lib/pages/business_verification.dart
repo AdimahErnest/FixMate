@@ -88,6 +88,7 @@ class _BusinessVerificationPageState extends State<BusinessVerificationPage> {
   }
 
   Future<void> chooseFile(_DocumentRequirement requirement) async {
+    final t = context.read<AppState>().tr;
     try {
       final file = await FilePicker.pickFile(
         type: FileType.custom,
@@ -96,11 +97,11 @@ class _BusinessVerificationPageState extends State<BusinessVerificationPage> {
       if (!mounted || file == null) return;
       final size = await file.length();
       if (size == null) {
-        _showMessage('Could not determine the selected file size.');
+        _showMessage(t('Could not determine the selected file size.'));
         return;
       }
       if (size > 15 * 1024 * 1024) {
-        _showMessage('Each verification file must be 15 MB or smaller.');
+        _showMessage(t('Each verification file must be 15 MB or smaller.'));
         return;
       }
       final bytes = await file.readAsBytes();
@@ -116,21 +117,25 @@ class _BusinessVerificationPageState extends State<BusinessVerificationPage> {
         uploadStates.remove(requirement.key);
       });
     } catch (error) {
-      _showMessage('Could not select the file: $error');
+      debugPrint('Select verification document failed: $error');
+      _showMessage(t('Could not select the file.'));
     }
   }
 
   Future<void> submit(AppState state) async {
+    final t = state.tr;
     final required = requirements(state);
     if (required.isEmpty) {
       _showMessage(
-        'Your registered services could not be loaded. Please contact support.',
+        t(
+          'Your registered services could not be loaded. Please contact support.',
+        ),
       );
       return;
     }
     final taxIdentificationNumber = taxIdentificationController.text.trim();
     if (state.userRole == 'Supplier' && taxIdentificationNumber.isEmpty) {
-      _showMessage('Enter your company tax identification number.');
+      _showMessage(t('Enter your company tax identification number.'));
       return;
     }
     final missing = required
@@ -141,7 +146,7 @@ class _BusinessVerificationPageState extends State<BusinessVerificationPage> {
         )
         .toList();
     if (missing.isNotEmpty) {
-      _showMessage('Please provide every required document.');
+      _showMessage(t('Please provide every required document.'));
       return;
     }
 
@@ -164,16 +169,18 @@ class _BusinessVerificationPageState extends State<BusinessVerificationPage> {
     if (!mounted) return;
     setState(() => submitting = false);
     if (!success) {
-      _showMessage(state.tr(state.authError));
+      _showMessage(state.trError(state.authError));
       return;
     }
     if (state.userRole == 'Supplier') {
       _showMessage(
-        'Documents submitted. Admin review may take up to 24 hours.',
+        t('Documents submitted. Admin review may take up to 24 hours.'),
       );
     } else {
       _showMessage(
-        'Documents submitted. Your blue verified badge appears after approval and an active subscription.',
+        t(
+          'Documents submitted. Your blue verified badge appears after approval and an active subscription.',
+        ),
       );
       Navigator.pushReplacement(
         context,
@@ -206,16 +213,17 @@ class _BusinessVerificationPageState extends State<BusinessVerificationPage> {
     final isApproved = status == 'approved';
     final canUpload = !isPending && !isApproved;
     final docs = requirements(state);
+    final t = state.tr;
 
     return PopScope(
       canPop: widget.allowSkip || isApproved,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(isSupplier ? 'Company verification' : 'Get verified'),
+          title: Text(t(isSupplier ? 'Company verification' : 'Get verified')),
           automaticallyImplyLeading: widget.allowSkip || isApproved,
           actions: [
             IconButton(
-              tooltip: 'Sign out',
+              tooltip: t('Sign out'),
               onPressed: () => signOut(state),
               icon: const Icon(Icons.logout),
             ),
@@ -230,14 +238,13 @@ class _BusinessVerificationPageState extends State<BusinessVerificationPage> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text('Could not load your verification status.'),
+                      Text(t('Could not load your verification status.')),
                       const SizedBox(height: 12),
                       FilledButton(
                         onPressed: state.loadBusinessVerification,
-                        child: const Text('Retry'),
+                        child: Text(t('Retry')),
                       ),
-                      if (widget.allowSkip &&
-                          state.userRole == 'Technician')
+                      if (widget.allowSkip && state.userRole == 'Technician')
                         TextButton(
                           onPressed: () => Navigator.pushReplacement(
                             context,
@@ -245,7 +252,7 @@ class _BusinessVerificationPageState extends State<BusinessVerificationPage> {
                               builder: (_) => const MainNavigation(),
                             ),
                           ),
-                          child: const Text('Skip for now'),
+                          child: Text(t('Skip for now')),
                         ),
                     ],
                   ),
@@ -254,24 +261,30 @@ class _BusinessVerificationPageState extends State<BusinessVerificationPage> {
             : isPending
             ? _statusPanel(
                 icon: Icons.hourglass_top,
-                title: 'Documents under review',
+                title: t('Documents under review'),
                 message: isSupplier
-                    ? 'Your documents were submitted. Please allow up to 24 hours for admin review. You can use the app after your company is approved.'
-                    : 'Your documents are being reviewed. You can use the app, but the verified badge appears only after approval and an active subscription.',
+                    ? t(
+                        'Your documents were submitted. Please allow up to 24 hours for admin review. You can use the app after your company is approved.',
+                      )
+                    : t(
+                        'Your documents are being reviewed. You can use the app, but the verified badge appears only after approval and an active subscription.',
+                      ),
                 action: isSupplier
                     ? OutlinedButton(
                         onPressed: state.loadBusinessVerification,
-                        child: const Text('Check review status'),
+                        child: Text(t('Check review status')),
                       )
                     : null,
               )
             : isApproved
             ? _statusPanel(
                 icon: Icons.verified,
-                title: 'Documents approved',
+                title: t('Documents approved'),
                 message: state.hasActiveBusinessSubscription
-                    ? 'Your business is verified.'
-                    : 'Your documents are approved. Subscribe to display your verified blue badge.',
+                    ? t('Your business is verified.')
+                    : t(
+                        'Your documents are approved. Subscribe to display your verified blue badge.',
+                      ),
                 action: isSupplier
                     ? FilledButton(
                         onPressed: () => Navigator.pushReplacement(
@@ -280,7 +293,7 @@ class _BusinessVerificationPageState extends State<BusinessVerificationPage> {
                             builder: (_) => const MainNavigation(),
                           ),
                         ),
-                        child: const Text('Continue into FixMate'),
+                        child: Text(t('Continue into FixMate')),
                       )
                     : null,
               )
@@ -288,14 +301,18 @@ class _BusinessVerificationPageState extends State<BusinessVerificationPage> {
                 padding: const EdgeInsets.all(20),
                 children: [
                   Text(
-                    isSupplier
-                        ? 'Submit your company documents to access supplier features. Admin review takes up to 24 hours.'
-                        : 'Documents are optional for now. Submit every item below for admin review and a verified badge when your subscription is active.',
+                    t(
+                      isSupplier
+                          ? 'Submit your company documents to access supplier features. Admin review takes up to 24 hours.'
+                          : 'Documents are optional for now. Submit every item below for admin review and a verified badge when your subscription is active.',
+                    ),
                     style: Theme.of(context).textTheme.bodyLarge,
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'After you tap Submit, each completed upload is saved privately. If interrupted, retry the submission; completed files will remain saved.',
+                  Text(
+                    t(
+                      'After you tap Submit, each completed upload is saved privately. If interrupted, retry the submission; completed files will remain saved.',
+                    ),
                   ),
                   if (status == 'rejected' &&
                       state.businessVerificationReviewNote != null) ...[
@@ -305,23 +322,30 @@ class _BusinessVerificationPageState extends State<BusinessVerificationPage> {
                       child: Padding(
                         padding: const EdgeInsets.all(14),
                         child: Text(
-                          'Please correct and resubmit: ${state.businessVerificationReviewNote}',
+                          t(
+                            'Please correct and resubmit: {note}',
+                            params: {
+                              'note': state.businessVerificationReviewNote!,
+                            },
+                          ),
                         ),
                       ),
                     ),
                   ],
                   if (state.userRole == 'Technician' && docs.isEmpty) ...[
                     const SizedBox(height: 12),
-                    const Text(
-                      'No registered services were found. Please sign out and contact support before submitting documents.',
+                    Text(
+                      t(
+                        'No registered services were found. Please sign out and contact support before submitting documents.',
+                      ),
                     ),
                   ],
                   if (isSupplier) ...[
                     const SizedBox(height: 8),
                     TextField(
                       controller: taxIdentificationController,
-                      decoration: const InputDecoration(
-                        labelText: 'Company tax identification number',
+                      decoration: InputDecoration(
+                        labelText: t('Company tax identification number'),
                         border: OutlineInputBorder(),
                       ),
                     ),
@@ -342,8 +366,8 @@ class _BusinessVerificationPageState extends State<BusinessVerificationPage> {
                           : const Icon(Icons.lock_outline),
                       label: Text(
                         submitting
-                            ? 'Uploading securely…'
-                            : 'Submit for review',
+                            ? t('Uploading securely…')
+                            : t('Submit for review'),
                       ),
                     ),
                   if (widget.allowSkip) ...[
@@ -357,7 +381,7 @@ class _BusinessVerificationPageState extends State<BusinessVerificationPage> {
                                 builder: (_) => const MainNavigation(),
                               ),
                             ),
-                      child: const Text('Skip for now'),
+                      child: Text(t('Skip for now')),
                     ),
                   ],
                   if (state.businessVerificationHistory.isNotEmpty) ...[
@@ -380,13 +404,15 @@ class _BusinessVerificationPageState extends State<BusinessVerificationPage> {
     final exists = state.businessVerificationDocuments.containsKey(
       document.key,
     );
+    final t = state.tr;
     final label = switch (uploadState) {
-      VerificationUploadState.uploading => 'Uploading securely…',
-      VerificationUploadState.failed => 'Upload failed. Tap Submit to retry.',
-      VerificationUploadState.uploaded => 'Saved privately',
+      VerificationUploadState.uploading => t('Uploading securely…'),
+      VerificationUploadState.failed => t(
+        'Upload failed. Tap Submit to retry.',
+      ),
+      VerificationUploadState.uploaded => t('Saved privately'),
       null =>
-        selected?.fileName ??
-            (exists ? 'Saved privately' : 'Required'),
+        selected?.fileName ?? (exists ? t('Saved privately') : t('Required')),
     };
     return Card(
       child: ListTile(
@@ -404,7 +430,16 @@ class _BusinessVerificationPageState extends State<BusinessVerificationPage> {
               ? Colors.green
               : Theme.of(context).colorScheme.primary,
         ),
-        title: Text(document.title),
+        title: Text(
+          t(
+            document.serviceName == null
+                ? document.title
+                : 'Certificate or license: {service}',
+            params: document.serviceName == null
+                ? null
+                : {'service': document.serviceName!},
+          ),
+        ),
         subtitle: uploadState == VerificationUploadState.uploading
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -421,7 +456,7 @@ class _BusinessVerificationPageState extends State<BusinessVerificationPage> {
                 children: [
                   if (selected != null)
                     IconButton(
-                      tooltip: 'Remove selected file',
+                      tooltip: t('Remove selected file'),
                       onPressed: submitting
                           ? null
                           : () => setState(() {
@@ -432,8 +467,8 @@ class _BusinessVerificationPageState extends State<BusinessVerificationPage> {
                     ),
                   IconButton(
                     tooltip: selected == null
-                        ? 'Choose document'
-                        : 'Replace selected document',
+                        ? t('Choose document')
+                        : t('Replace selected document'),
                     onPressed: submitting ? null : () => chooseFile(document),
                     icon: const Icon(Icons.attach_file),
                   ),
@@ -451,27 +486,23 @@ class _BusinessVerificationPageState extends State<BusinessVerificationPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Verification history',
+            state.tr('Verification history'),
             style: Theme.of(context).textTheme.titleMedium,
           ),
           for (final entry in state.businessVerificationHistory)
             ListTile(
               contentPadding: EdgeInsets.zero,
               dense: true,
-              leading: Icon(
-                switch (entry.eventType) {
-                  'approved' => Icons.check_circle_outline,
-                  'rejected' => Icons.error_outline,
-                  _ => Icons.upload_file_outlined,
-                },
-              ),
-              title: Text(
-                switch (entry.eventType) {
-                  'approved' => 'Documents approved',
-                  'rejected' => 'Changes requested',
-                  _ => 'Documents submitted',
-                },
-              ),
+              leading: Icon(switch (entry.eventType) {
+                'approved' => Icons.check_circle_outline,
+                'rejected' => Icons.error_outline,
+                _ => Icons.upload_file_outlined,
+              }),
+              title: Text(switch (entry.eventType) {
+                'approved' => state.tr('Documents approved'),
+                'rejected' => state.tr('Changes requested'),
+                _ => state.tr('Documents submitted'),
+              }),
               subtitle: Text(
                 [
                   entry.createdAt.toString().split('.').first,
@@ -490,6 +521,7 @@ class _BusinessVerificationPageState extends State<BusinessVerificationPage> {
     required String message,
     Widget? action,
   }) {
+    final t = context.watch<AppState>().tr;
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
@@ -499,12 +531,12 @@ class _BusinessVerificationPageState extends State<BusinessVerificationPage> {
             Icon(icon, size: 64, color: Theme.of(context).colorScheme.primary),
             const SizedBox(height: 16),
             Text(
-              title,
+              t(title),
               style: Theme.of(context).textTheme.headlineSmall,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 12),
-            Text(message, textAlign: TextAlign.center),
+            Text(t(message), textAlign: TextAlign.center),
             if (action != null) ...[const SizedBox(height: 20), action],
             if (context
                 .watch<AppState>()

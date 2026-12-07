@@ -60,9 +60,10 @@ class _AdminToolsPageState extends State<AdminToolsPage>
         loading = false;
       });
     } catch (e) {
+      debugPrint('Load admin tools failed: $e');
       if (!mounted) return;
       setState(() {
-        error = e.toString();
+        error = 'Something went wrong. Please try again.';
         loading = false;
       });
     }
@@ -73,17 +74,26 @@ class _AdminToolsPageState extends State<AdminToolsPage>
     Future<void> Function() action,
     String success,
   ) async {
+    final t = context.read<AppState>().tr;
     setState(() => busyIds.add(id));
     try {
       await action();
       await refresh();
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(success)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(t(success))));
     } catch (e) {
+      debugPrint('Admin action failed: $e');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+        SnackBar(
+          content: Text(
+            context.read<AppState>().tr(
+              'Something went wrong. Please try again.',
+            ),
+          ),
+        ),
       );
     } finally {
       if (mounted) setState(() => busyIds.remove(id));
@@ -117,10 +127,10 @@ class _AdminToolsPageState extends State<AdminToolsPage>
               onPressed: busyIds.contains(id)
                   ? null
                   : () => runAction(
-                        id,
-                        () => state.adminSetProductListing(id, !isListed),
-                        t(isListed ? 'Listing hidden.' : 'Listing restored.'),
-                      ),
+                      id,
+                      () => state.adminSetProductListing(id, !isListed),
+                      t(isListed ? 'Listing hidden.' : 'Listing restored.'),
+                    ),
               child: Text(t(isListed ? 'Hide' : 'Restore')),
             ),
           ),
@@ -148,7 +158,9 @@ class _AdminToolsPageState extends State<AdminToolsPage>
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 4),
-                Text('${t('Reported by')}: ${row['reporter_name'] ?? t('Customer')}'),
+                Text(
+                  '${t('Reported by')}: ${row['reporter_name'] ?? t('Customer')}',
+                ),
                 const SizedBox(height: 8),
                 Text(row['reason'] as String? ?? ''),
                 const SizedBox(height: 8),
@@ -160,13 +172,13 @@ class _AdminToolsPageState extends State<AdminToolsPage>
                         onPressed: busyIds.contains(id)
                             ? null
                             : () => runAction(
+                                id,
+                                () => state.adminReviewProductReport(
                                   id,
-                                  () => state.adminReviewProductReport(
-                                    id,
-                                    'dismissed',
-                                  ),
-                                  t('Report dismissed.'),
+                                  'dismissed',
                                 ),
+                                t('Report dismissed.'),
+                              ),
                         child: Text(t('Dismiss')),
                       ),
                       const SizedBox(width: 8),
@@ -174,13 +186,13 @@ class _AdminToolsPageState extends State<AdminToolsPage>
                         onPressed: busyIds.contains(id)
                             ? null
                             : () => runAction(
+                                id,
+                                () => state.adminReviewProductReport(
                                   id,
-                                  () => state.adminReviewProductReport(
-                                    id,
-                                    'reviewed',
-                                  ),
-                                  t('Report reviewed.'),
+                                  'reviewed',
                                 ),
+                                t('Report reviewed.'),
+                              ),
                         child: Text(t('Mark reviewed')),
                       ),
                     ],
@@ -240,19 +252,25 @@ class _AdminToolsPageState extends State<AdminToolsPage>
                         trailing: row['role'] == 'Admin'
                             ? null
                             : IconButton(
-                                tooltip: t(suspended ? 'Restore account' : 'Suspend account'),
+                                tooltip: t(
+                                  suspended
+                                      ? 'Restore account'
+                                      : 'Suspend account',
+                                ),
                                 onPressed: busyIds.contains(id)
                                     ? null
                                     : () => runAction(
+                                        id,
+                                        () => state.adminSetAccountStatus(
                                           id,
-                                          () => state.adminSetAccountStatus(
-                                            id,
-                                            suspended ? 'active' : 'suspended',
-                                          ),
-                                          t(suspended
-                                              ? 'Account restored.'
-                                              : 'Account suspended.'),
+                                          suspended ? 'active' : 'suspended',
                                         ),
+                                        t(
+                                          suspended
+                                              ? 'Account restored.'
+                                              : 'Account suspended.',
+                                        ),
+                                      ),
                                 icon: Icon(
                                   suspended
                                       ? Icons.check_circle_outline
@@ -296,7 +314,7 @@ class _AdminToolsPageState extends State<AdminToolsPage>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(error!, textAlign: TextAlign.center),
+                    Text(t(error!), textAlign: TextAlign.center),
                     const SizedBox(height: 12),
                     OutlinedButton(onPressed: refresh, child: Text(t('Retry'))),
                   ],

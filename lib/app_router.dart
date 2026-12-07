@@ -9,33 +9,32 @@ import 'pages/role_selection.dart';
 import 'pages/signup.dart';
 import 'pages/splash.dart';
 
-GoRouter createAppRouter(AppState state) {
+GoRouter createAppRouter(AppState appState) {
   return GoRouter(
     initialLocation: '/',
-    refreshListenable: state,
+    refreshListenable: appState,
     redirect: (context, routerState) {
       final location = routerState.matchedLocation;
       final isSplash = location == '/';
-      final isPublic = location == '/login' ||
+      final isPublic =
+          location == '/login' ||
           location == '/roles/login' ||
           location == '/roles/signup' ||
           location.startsWith('/signup/') ||
           location == '/forgot-password';
 
       if (isSplash) return null;
-      if (!state.loggedIn && location == '/app') return '/login';
-      if (state.loggedIn && (isPublic || location == '/login')) return '/app';
+      if (!appState.loggedIn && location == '/app') {
+        return '/login';
+      }
+      if (appState.loggedIn && (isPublic || location == '/login')) {
+        return '/app';
+      }
       return null;
     },
     routes: [
-      GoRoute(
-        path: '/',
-        builder: (context, state) => const SplashScreen(),
-      ),
-      GoRoute(
-        path: '/login',
-        builder: (context, state) => const LoginPage(),
-      ),
+      GoRoute(path: '/', builder: (context, state) => const SplashScreen()),
+      GoRoute(path: '/login', builder: (context, state) => const LoginPage()),
       GoRoute(
         path: '/roles/login',
         builder: (context, state) => const RoleSelectionForLoginPage(),
@@ -64,17 +63,17 @@ GoRouter createAppRouter(AppState state) {
         builder: (context, state) => const MainNavigation(),
       ),
     ],
-    errorBuilder: (context, state) => Scaffold(
-      appBar: AppBar(title: const Text('Page unavailable')),
+    errorBuilder: (context, routerState) => Scaffold(
+      appBar: AppBar(title: Text(appState.tr('Page unavailable'))),
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('The requested page could not be found.'),
+            Text(appState.tr('The requested page could not be found.')),
             const SizedBox(height: 12),
             FilledButton(
               onPressed: () => context.go('/'),
-              child: const Text('Go to start'),
+              child: Text(appState.tr('Go to start')),
             ),
           ],
         ),

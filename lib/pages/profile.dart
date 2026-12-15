@@ -295,11 +295,6 @@ class _EditProfilePageState extends State<EditProfilePage> {
     final t = state.tr;
     final newPassword = passwordController.text;
 
-    if (newPassword.isNotEmpty && newPassword.length < 6) {
-      showMessage(t('Password must be at least 6 characters.'));
-      return;
-    }
-
     setState(() => saving = true);
 
     final ok = await state.updateProfile(

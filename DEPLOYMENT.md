@@ -17,7 +17,7 @@ Never put the service-role, Fapshi, Twilio, or webhook secrets into Flutter or G
 
 ## 2. Deploy Supabase
 
-Apply every migration in filename order to staging, then production. Confirm Auth email confirmation, recovery email templates, OTP length, password policy, Realtime notifications, Storage policies, and public product image access.
+Apply every migration in filename order to staging, then production. Configure Auth email confirmation, recovery email templates, OTP length, a minimum password length of 6 with character-composition requirements disabled, Realtime notifications, Storage policies, and public product image access.
 
 ## 3. Deploy the API
 

@@ -21,11 +21,9 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   late final TextEditingController emailController;
   final codeController = TextEditingController();
   final passwordController = TextEditingController();
-  final confirmController = TextEditingController();
   bool codeSent = false;
   bool busy = false;
   bool showPassword = false;
-  bool showConfirmation = false;
   int resendSeconds = 0;
   Timer? resendTimer;
 
@@ -40,7 +38,6 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
     emailController.dispose();
     codeController.dispose();
     passwordController.dispose();
-    confirmController.dispose();
     resendTimer?.cancel();
     super.dispose();
   }
@@ -73,7 +70,6 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
       resendSeconds = 0;
       codeController.clear();
       passwordController.clear();
-      confirmController.clear();
     });
   }
 
@@ -113,15 +109,6 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
 
     if (!isValidRecoveryCode(code)) {
       showMessage(t('Please enter the code from your email.'));
-      return;
-    }
-    final passwordError = validateStrongSignupPassword(newPassword);
-    if (passwordError != null) {
-      showMessage(t(passwordError));
-      return;
-    }
-    if (newPassword != confirmController.text) {
-      showMessage(t('Passwords do not match.'));
       return;
     }
 
@@ -226,7 +213,6 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                 decoration: InputDecoration(
                   labelText: t('New password'),
                   prefixIcon: const Icon(Icons.lock_outline),
-                  helperText: t('Use at least 8 characters.'),
                   suffixIcon: IconButton(
                     tooltip: t(
                       showPassword ? 'Hide password' : 'Show password',
@@ -235,29 +221,6 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                         setState(() => showPassword = !showPassword),
                     icon: Icon(
                       showPassword ? Icons.visibility_off : Icons.visibility,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: confirmController,
-                obscureText: !showConfirmation,
-                autofillHints: const [AutofillHints.newPassword],
-                textInputAction: TextInputAction.done,
-                decoration: InputDecoration(
-                  labelText: t('Confirm password'),
-                  prefixIcon: const Icon(Icons.lock_outline),
-                  suffixIcon: IconButton(
-                    tooltip: t(
-                      showConfirmation ? 'Hide password' : 'Show password',
-                    ),
-                    onPressed: () =>
-                        setState(() => showConfirmation = !showConfirmation),
-                    icon: Icon(
-                      showConfirmation
-                          ? Icons.visibility_off
-                          : Icons.visibility,
                     ),
                   ),
                 ),

@@ -23,6 +23,18 @@ void main() {
       'La demande de paiement a échoué. Veuillez réessayer.',
     );
     expect(
+      state.tr(
+        'Supabase rejected this password because of its password settings. Set the minimum length to 6 and disable character requirements in Supabase Auth.',
+      ),
+      'Supabase a refusé ce mot de passe à cause de ses paramètres. Réglez la longueur minimale sur 6 et désactivez les exigences de caractères dans Supabase Auth.',
+    );
+    expect(
+      state.tr(
+        'Supabase could not save the new account. Check the project auth trigger and profiles table.',
+      ),
+      'Supabase n’a pas pu enregistrer le nouveau compte. Vérifiez le déclencheur d’authentification et la table des profils du projet.',
+    );
+    expect(
       state.trError('An unexpected server detail in English'),
       'Une erreur est survenue. Veuillez réessayer.',
     );

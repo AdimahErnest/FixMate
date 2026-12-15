@@ -1,7 +1,5 @@
 // FixMate — Customer, Technician and Supplier signup pages
-import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../app_state.dart';
 import '../widgets/signup_helpers.dart';
@@ -42,17 +40,6 @@ Map<String, String> _contactErrors({
       additionalPhone.trim().isNotEmpty &&
       normalizeSignupPhone(additionalPhone) == null) {
     errors['additionalPhone'] = 'Enter a valid additional phone number.';
-  }
-  return errors;
-}
-
-Map<String, String> _passwordErrors(String password, String confirmPassword) {
-  final errors = <String, String>{};
-  final passwordError = validateStrongSignupPassword(password);
-  if (passwordError != null) {
-    errors['password'] = passwordError;
-  } else if (password != confirmPassword) {
-    errors['confirmPassword'] = 'Passwords do not match.';
   }
   return errors;
 }
@@ -101,10 +88,8 @@ class _CustomerSignupPageState extends State<CustomerSignupPage> {
   final phone = TextEditingController();
   final email = TextEditingController();
   final password = TextEditingController();
-  final confirmPassword = TextEditingController();
   String? selectedRegion;
   String? selectedTown;
-  SignupVerificationMethod verificationMethod = SignupVerificationMethod.email;
   int step = 0;
   bool submitting = false;
   String? submitError;
@@ -150,32 +135,22 @@ class _CustomerSignupPageState extends State<CustomerSignupPage> {
     phone.dispose();
     email.dispose();
     password.dispose();
-    confirmPassword.dispose();
     super.dispose();
   }
 
   Future<void> register() async {
     final state = context.read<AppState>();
     if (submitting) return;
-    final passwordValidation = _passwordErrors(
-      password.text,
-      confirmPassword.text,
-    );
-    if (passwordValidation.isNotEmpty) {
-      setState(() => errors = passwordValidation);
-      return;
-    }
     setState(() {
       submitting = true;
       submitError = null;
     });
     var success = false;
     try {
-      success = await state.beginSignupVerification(
+      success = await state.registerAccount(
         email: email.text.trim().toLowerCase(),
         password: password.text,
         role: 'Customer',
-        verificationMethod: verificationMethod.name,
         fullName: '${firstName.text.trim()} ${lastName.text.trim()}',
         phone: normalizeSignupPhone(phone.text)!,
         region: selectedRegion,
@@ -194,15 +169,13 @@ class _CustomerSignupPageState extends State<CustomerSignupPage> {
       if (mounted) setState(() => submitting = false);
     }
     if (success && mounted) {
-      Navigator.push(
+      final nextPage = state.userRole == 'Technician'
+          ? const BusinessVerificationPage(allowSkip: true)
+          : const MainNavigation();
+      Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(
-          builder: (_) => SignupVerificationPage(
-            destination: verificationMethod == SignupVerificationMethod.email
-                ? email.text.trim()
-                : phone.text.trim(),
-          ),
-        ),
+        MaterialPageRoute(builder: (_) => nextPage),
+        (route) => false,
       );
     }
   }
@@ -257,10 +230,6 @@ class _CustomerSignupPageState extends State<CustomerSignupPage> {
             errorText: errors['email'],
             onChanged: (_) => setState(() => errors.remove('email')),
           ),
-          SignupVerificationSelector(
-            value: verificationMethod,
-            onChanged: (value) => setState(() => verificationMethod = value),
-          ),
         ],
         1 => [
           SignupHeader(
@@ -287,19 +256,13 @@ class _CustomerSignupPageState extends State<CustomerSignupPage> {
         _ => [
           SignupHeader(
             title: t('Secure your account'),
-            subtitle: t('Choose a password with at least 8 characters.'),
+            subtitle: t('Choose a password.'),
           ),
           PasswordField(
             label: t('Password'),
             controller: password,
             errorText: errors['password'],
             onChanged: (_) => setState(() => errors.remove('password')),
-          ),
-          PasswordField(
-            label: t('Confirm password'),
-            controller: confirmPassword,
-            errorText: errors['confirmPassword'],
-            onChanged: (_) => setState(() => errors.remove('confirmPassword')),
           ),
           Card(
             child: Padding(
@@ -341,12 +304,10 @@ class _TechnicianSignupPageState extends State<TechnicianSignupPage> {
   final phone = TextEditingController();
   final email = TextEditingController();
   final password = TextEditingController();
-  final confirmPassword = TextEditingController();
 
   final Set<String> selectedServices = {};
   String? selectedRegion;
   String? selectedTown;
-  SignupVerificationMethod verificationMethod = SignupVerificationMethod.email;
   int step = 0;
   bool submitting = false;
   bool documentPrivacyConsent = false;
@@ -418,32 +379,22 @@ class _TechnicianSignupPageState extends State<TechnicianSignupPage> {
     phone.dispose();
     email.dispose();
     password.dispose();
-    confirmPassword.dispose();
     super.dispose();
   }
 
   Future<void> register() async {
     final state = context.read<AppState>();
     if (submitting) return;
-    final passwordValidation = _passwordErrors(
-      password.text,
-      confirmPassword.text,
-    );
-    if (passwordValidation.isNotEmpty) {
-      setState(() => errors = passwordValidation);
-      return;
-    }
     setState(() {
       submitting = true;
       submitError = null;
     });
     var success = false;
     try {
-      success = await state.beginSignupVerification(
+      success = await state.registerAccount(
         email: email.text.trim().toLowerCase(),
         password: password.text,
         role: 'Technician',
-        verificationMethod: verificationMethod.name,
         fullName: '${firstName.text.trim()} ${lastName.text.trim()}',
         phone: normalizeSignupPhone(phone.text)!,
         region: selectedRegion,
@@ -464,15 +415,13 @@ class _TechnicianSignupPageState extends State<TechnicianSignupPage> {
     }
 
     if (success && mounted) {
-      Navigator.push(
+      final nextPage = state.userRole == 'Technician'
+          ? const BusinessVerificationPage(allowSkip: true)
+          : const MainNavigation();
+      Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(
-          builder: (_) => SignupVerificationPage(
-            destination: verificationMethod == SignupVerificationMethod.email
-                ? email.text.trim()
-                : phone.text.trim(),
-          ),
-        ),
+        MaterialPageRoute(builder: (_) => nextPage),
+        (route) => false,
       );
     }
   }
@@ -525,10 +474,6 @@ class _TechnicianSignupPageState extends State<TechnicianSignupPage> {
             keyboardType: TextInputType.emailAddress,
             errorText: errors['email'],
             onChanged: (_) => setState(() => errors.remove('email')),
-          ),
-          SignupVerificationSelector(
-            value: verificationMethod,
-            onChanged: (value) => setState(() => verificationMethod = value),
           ),
         ],
         1 => [
@@ -605,19 +550,13 @@ class _TechnicianSignupPageState extends State<TechnicianSignupPage> {
         _ => [
           SignupHeader(
             title: t('Secure your account'),
-            subtitle: t('Choose a password with at least 8 characters.'),
+            subtitle: t('Choose a password.'),
           ),
           PasswordField(
             label: t('Password'),
             controller: password,
             errorText: errors['password'],
             onChanged: (_) => setState(() => errors.remove('password')),
-          ),
-          PasswordField(
-            label: t('Confirm password'),
-            controller: confirmPassword,
-            errorText: errors['confirmPassword'],
-            onChanged: (_) => setState(() => errors.remove('confirmPassword')),
           ),
           Card(
             child: Padding(
@@ -659,7 +598,6 @@ class SupplierSignupPage extends StatefulWidget {
 
 class _SupplierSignupPageState extends State<SupplierSignupPage> {
   final password = TextEditingController();
-  final confirmPassword = TextEditingController();
   final company = TextEditingController();
   final email = TextEditingController();
   final phone = TextEditingController();
@@ -667,7 +605,6 @@ class _SupplierSignupPageState extends State<SupplierSignupPage> {
   final Set<String> selectedItems = {};
   String? selectedRegion;
   String? selectedTown;
-  SignupVerificationMethod verificationMethod = SignupVerificationMethod.email;
   int step = 0;
   bool submitting = false;
   bool documentPrivacyConsent = false;
@@ -741,7 +678,6 @@ class _SupplierSignupPageState extends State<SupplierSignupPage> {
   @override
   void dispose() {
     password.dispose();
-    confirmPassword.dispose();
     company.dispose();
     email.dispose();
     phone.dispose();
@@ -752,25 +688,16 @@ class _SupplierSignupPageState extends State<SupplierSignupPage> {
   Future<void> register() async {
     final state = context.read<AppState>();
     if (submitting) return;
-    final passwordValidation = _passwordErrors(
-      password.text,
-      confirmPassword.text,
-    );
-    if (passwordValidation.isNotEmpty) {
-      setState(() => errors = passwordValidation);
-      return;
-    }
     setState(() {
       submitting = true;
       submitError = null;
     });
     var success = false;
     try {
-      success = await state.beginSignupVerification(
+      success = await state.registerAccount(
         email: email.text.trim().toLowerCase(),
         password: password.text,
         role: 'Supplier',
-        verificationMethod: verificationMethod.name,
         fullName: company.text.trim(),
         phone: normalizeSignupPhone(phone.text)!,
         region: selectedRegion,
@@ -793,15 +720,13 @@ class _SupplierSignupPageState extends State<SupplierSignupPage> {
       if (mounted) setState(() => submitting = false);
     }
     if (success && mounted) {
-      Navigator.push(
+      final nextPage = state.userRole == 'Technician'
+          ? const BusinessVerificationPage(allowSkip: true)
+          : const MainNavigation();
+      Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(
-          builder: (_) => SignupVerificationPage(
-            destination: verificationMethod == SignupVerificationMethod.email
-                ? email.text.trim()
-                : phone.text.trim(),
-          ),
-        ),
+        MaterialPageRoute(builder: (_) => nextPage),
+        (route) => false,
       );
     }
   }
@@ -854,10 +779,6 @@ class _SupplierSignupPageState extends State<SupplierSignupPage> {
             keyboardType: TextInputType.phone,
             errorText: errors['additionalPhone'],
             onChanged: (_) => setState(() => errors.remove('additionalPhone')),
-          ),
-          SignupVerificationSelector(
-            value: verificationMethod,
-            onChanged: (value) => setState(() => verificationMethod = value),
           ),
           Text(
             t(
@@ -928,19 +849,13 @@ class _SupplierSignupPageState extends State<SupplierSignupPage> {
         _ => [
           SignupHeader(
             title: t('Secure your account'),
-            subtitle: t('Choose a password with at least 8 characters.'),
+            subtitle: t('Choose a password.'),
           ),
           PasswordField(
             label: t('Password'),
             controller: password,
             errorText: errors['password'],
             onChanged: (_) => setState(() => errors.remove('password')),
-          ),
-          PasswordField(
-            label: t('Confirm password'),
-            controller: confirmPassword,
-            errorText: errors['confirmPassword'],
-            onChanged: (_) => setState(() => errors.remove('confirmPassword')),
           ),
           Card(
             child: Padding(
@@ -966,210 +881,6 @@ class _SupplierSignupPageState extends State<SupplierSignupPage> {
           ),
         ],
       },
-    );
-  }
-}
-
-class SignupVerificationPage extends StatefulWidget {
-  final String destination;
-
-  const SignupVerificationPage({super.key, required this.destination});
-
-  @override
-  State<SignupVerificationPage> createState() => _SignupVerificationPageState();
-}
-
-class _SignupVerificationPageState extends State<SignupVerificationPage> {
-  final codeController = TextEditingController();
-  bool verifying = false;
-  bool resending = false;
-  String? codeError;
-  String? verificationError;
-  int resendSeconds = 30;
-  Timer? resendTimer;
-
-  @override
-  void initState() {
-    super.initState();
-    startResendCooldown();
-  }
-
-  void startResendCooldown() {
-    resendTimer?.cancel();
-    resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      setState(() {
-        if (resendSeconds > 0) {
-          resendSeconds--;
-        } else {
-          timer.cancel();
-        }
-      });
-    });
-  }
-
-  @override
-  void dispose() {
-    resendTimer?.cancel();
-    codeController.dispose();
-    super.dispose();
-  }
-
-  Future<void> verify() async {
-    final state = context.read<AppState>();
-    if (!isValidSignupCode(codeController.text.trim())) {
-      setState(() {
-        codeError = 'Enter the 6-digit verification code.';
-        verificationError = null;
-      });
-      return;
-    }
-    setState(() {
-      verifying = true;
-      codeError = null;
-      verificationError = null;
-    });
-    var success = false;
-    try {
-      success = await state.verifySignupCode(codeController.text.trim());
-      if (!success && mounted) {
-        setState(() => verificationError = state.authError);
-      }
-    } catch (error) {
-      debugPrint('Verify signup code failed: $error');
-      if (mounted) {
-        setState(
-          () => verificationError = state.tr(
-            'Something went wrong. Please try again.',
-          ),
-        );
-      }
-    }
-    if (!mounted) return;
-    setState(() => verifying = false);
-    if (success) {
-      final nextPage = state.userRole == 'Technician'
-          ? const BusinessVerificationPage(allowSkip: true)
-          : const MainNavigation();
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (_) => nextPage),
-        (route) => false,
-      );
-    }
-  }
-
-  Future<void> resend() async {
-    final state = context.read<AppState>();
-    if (resendSeconds > 0 || resending) return;
-    setState(() {
-      resending = true;
-      verificationError = null;
-    });
-    var success = false;
-    try {
-      success = await state.resendSignupCode();
-      if (!success && mounted) {
-        setState(() => verificationError = state.authError);
-      }
-    } catch (error) {
-      debugPrint('Resend signup code failed: $error');
-      if (mounted) {
-        setState(
-          () => verificationError = state.tr(
-            'Something went wrong. Please try again.',
-          ),
-        );
-      }
-    }
-    if (!mounted) return;
-    setState(() {
-      resending = false;
-      if (success) {
-        resendSeconds = 30;
-        startResendCooldown();
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.watch<AppState>().tr;
-    return SignupScaffold(
-      title: t('Verify your account'),
-      children: [
-        SignupHeader(
-          title: t('Enter your verification code'),
-          subtitle: t('We sent a six-digit code to'),
-        ),
-        Text(
-          widget.destination,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        const SizedBox(height: 8),
-        Text(
-          t(
-            'If you do not receive it, check the address or number and try again.',
-          ),
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        const SizedBox(height: 24),
-        TextField(
-          controller: codeController,
-          keyboardType: TextInputType.number,
-          autofillHints: const [AutofillHints.oneTimeCode],
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          maxLength: 6,
-          textAlign: TextAlign.center,
-          decoration: InputDecoration(
-            labelText: t('6-digit verification code'),
-            prefixIcon: const Icon(Icons.verified_user_outlined),
-            errorText: codeError == null ? null : t(codeError!),
-          ),
-          onChanged: (_) => setState(() => codeError = null),
-        ),
-        if (verificationError != null) ...[
-          const SizedBox(height: 8),
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              t(verificationError!),
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          ),
-        ],
-        const SizedBox(height: 16),
-        SignupButton(
-          text: t('VERIFY AND CREATE ACCOUNT'),
-          onPressed: verifying ? null : verify,
-        ),
-        TextButton(
-          onPressed: resending || resendSeconds > 0 ? null : resend,
-          child: Text(
-            t(
-              resending
-                  ? 'Sending…'
-                  : resendSeconds > 0
-                  ? 'Resend code in {seconds}s'.replaceAll(
-                      '{seconds}',
-                      '$resendSeconds',
-                    )
-                  : 'Resend code',
-            ),
-          ),
-        ),
-        TextButton(
-          onPressed: verifying || resending
-              ? null
-              : () => Navigator.pop(context),
-          child: Text(t('Back to edit signup details')),
-        ),
-      ],
     );
   }
 }

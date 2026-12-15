@@ -9,7 +9,6 @@ import 'controllers/cart_controller.dart';
 export 'controllers/cart_controller.dart' show CartItem;
 import 'services/app_telemetry.dart';
 import 'services/phone_auth_service.dart';
-import 'widgets/signup_helpers.dart';
 
 SupabaseClient get supabase => Supabase.instance.client;
 
@@ -110,7 +109,6 @@ class AppState extends ChangeNotifier {
   bool subscriptionLoading = false;
   bool subscriptionLoadFailed = false;
   bool subscriptionReminderLoadFailed = false;
-  Map<String, dynamic>? _pendingSignup;
   bool businessVerificationLoading = false;
   bool businessVerificationLoadFailed = false;
   String businessVerificationStatus = 'not_started';
@@ -1228,6 +1226,11 @@ class AppState extends ChangeNotifier {
 
   String _friendlyAuthError(Object e) {
     final normalizedText = e.toString().toLowerCase();
+    if (normalizedText.contains('database error saving new user') ||
+        (normalizedText.contains('unexpected_failure') &&
+            normalizedText.contains('new user'))) {
+      return 'Supabase could not save the new account. Check the project auth trigger and profiles table.';
+    }
     if (normalizedText.contains('profiles_phone_cm_unique_idx') ||
         (normalizedText.contains('duplicate key') &&
             normalizedText.contains('phone'))) {
@@ -1238,16 +1241,16 @@ class AppState extends ChangeNotifier {
       if (msg.contains('invalid login credentials')) {
         return 'Incorrect email or password.';
       }
-      if (msg.contains('email not confirmed')) {
-        return 'Please confirm your email first. Check your inbox.';
-      }
       if (msg.contains('already registered') ||
           msg.contains('already been registered')) {
         return 'An account with this email already exists.';
       }
       if (msg.contains('password') &&
-          (msg.contains('at least') || msg.contains('weak'))) {
-        return 'Password must be at least 8 characters.';
+          (msg.contains('should be at least') ||
+              msg.contains('must be at least') ||
+              msg.contains('should contain') ||
+              msg.contains('must contain'))) {
+        return 'Supabase rejected this password because of its password settings. Set the minimum length to 6 and disable character requirements in Supabase Auth.';
       }
       if (msg.contains('rate limit') || msg.contains('too many')) {
         return 'Too many attempts. Please wait a moment and try again.';
@@ -1643,12 +1646,11 @@ class AppState extends ChangeNotifier {
     return loggedIn;
   }
 
-  Future<bool> beginSignupVerification({
+  Future<bool> registerAccount({
     required String email,
     required String password,
     required String role,
     required String fullName,
-    required String verificationMethod,
     String? phone,
     String? region,
     String? town,
@@ -1657,144 +1659,53 @@ class AppState extends ChangeNotifier {
     String? additionalPhone,
   }) async {
     authError = '';
-    final passwordValidation = validateSignupPassword(
-      password: password,
-      confirmPassword: password,
-    );
-    if (passwordValidation != null) {
-      authError = passwordValidation;
-      return false;
-    }
     final normalizedEmail = email.trim().toLowerCase();
     final normalizedPhone = phone?.trim() ?? '';
     final normalizedRegion = region?.trim() ?? '';
     final normalizedTown = town?.trim() ?? '';
     final normalizedAdditionalPhone = additionalPhone?.trim() ?? '';
-    final details = <String, dynamic>{
-      'email': normalizedEmail,
-      'password': password,
-      'role': role,
-      'full_name': fullName,
-      if (normalizedPhone.isNotEmpty) 'phone': normalizedPhone,
-      if (normalizedRegion.isNotEmpty) 'region': normalizedRegion,
-      if (normalizedTown.isNotEmpty) 'town': normalizedTown,
-      if (normalizedRegion.isNotEmpty && normalizedTown.isNotEmpty)
-        'location': '$normalizedTown, $normalizedRegion',
-      'services': services ?? const [],
-      'categories': categories ?? const [],
-      if (normalizedAdditionalPhone.isNotEmpty)
-        'additional_phone': normalizedAdditionalPhone,
-    };
-    _pendingSignup = {...details, 'verification_method': verificationMethod};
-
     try {
-      if (verificationMethod == 'email') {
-        final response = await supabase.auth.signUp(
+      final response = await supabase.auth.signUp(
+        email: normalizedEmail,
+        password: password,
+        data: {
+          'role': role,
+          'full_name': fullName,
+          if (normalizedPhone.isNotEmpty) 'phone': normalizedPhone,
+          if (normalizedRegion.isNotEmpty) 'region': normalizedRegion,
+          if (normalizedTown.isNotEmpty) 'town': normalizedTown,
+          if (normalizedRegion.isNotEmpty && normalizedTown.isNotEmpty)
+            'location': '$normalizedTown, $normalizedRegion',
+          'services': services ?? const [],
+          'categories': categories ?? const [],
+          if (normalizedAdditionalPhone.isNotEmpty)
+            'additional_phone': normalizedAdditionalPhone,
+        },
+      );
+      if (response.user == null ||
+          (response.user!.identities?.isEmpty ?? false)) {
+        authError =
+            'An account with this email already exists. Please sign in instead.';
+        return false;
+      }
+
+      var session = response.session;
+      if (session == null) {
+        final loginResponse = await supabase.auth.signInWithPassword(
           email: normalizedEmail,
           password: password,
-          data: {
-            'role': role,
-            'full_name': fullName,
-            if (normalizedPhone.isNotEmpty) 'phone': normalizedPhone,
-            if (normalizedRegion.isNotEmpty) 'region': normalizedRegion,
-            if (normalizedTown.isNotEmpty) 'town': normalizedTown,
-            if (normalizedRegion.isNotEmpty && normalizedTown.isNotEmpty)
-              'location': '$normalizedTown, $normalizedRegion',
-            'services': services ?? const [],
-            'categories': categories ?? const [],
-            if (normalizedAdditionalPhone.isNotEmpty)
-              'additional_phone': normalizedAdditionalPhone,
-          },
         );
-        if (response.user == null ||
-            (response.user!.identities?.isEmpty ?? false)) {
-          _pendingSignup = null;
-          authError =
-              'Could not send a code. Check the email address or sign in if you already have an account.';
-          return false;
-        }
-        if (response.session != null) {
-          await supabase.auth.signOut();
-          _pendingSignup = null;
-          authError =
-              'Email verification is not enabled. Please contact support.';
-          return false;
-        }
-        return true;
+        session = loginResponse.session;
       }
-
-      _pendingSignup = null;
-      authError = 'Please choose a valid verification method.';
-      return false;
-    } catch (e) {
-      _pendingSignup = null;
-      debugPrint('Signup verification request failed: $e');
-      authError = e is PhoneAuthException ? e.message : _friendlyAuthError(e);
-      return false;
-    }
-  }
-
-  Future<bool> verifySignupCode(String code) async {
-    authError = '';
-    final details = _pendingSignup;
-    if (details == null) {
-      authError = 'Signup has expired. Please start again.';
-      return false;
-    }
-
-    try {
-      User? user;
-      if (details['verification_method'] == 'email') {
-        final response = await supabase.auth.verifyOTP(
-          email: details['email'] as String,
-          token: code,
-          type: OtpType.signup,
-        );
-        user = response.user;
-      } else {
-        authError = 'Please restart signup and choose email verification.';
+      if (session == null || response.user == null) {
+        authError = 'Your account could not be activated. Please try again.';
         return false;
       }
-
-      if (user == null) {
-        authError = 'Could not verify the code. Please try again.';
-        return false;
-      }
-      await _applyProfile(user.id, details['email'] as String);
-      _pendingSignup = null;
+      await _applyProfile(response.user!.id, normalizedEmail);
       notifyListeners();
       return true;
     } catch (e) {
-      debugPrint('Signup verification failed: $e');
-      authError = e is PhoneAuthException
-          ? e.message
-          : e is AuthException
-          ? e.message
-          : _friendlyAuthError(e);
-      return false;
-    }
-  }
-
-  Future<bool> resendSignupCode() async {
-    authError = '';
-    final details = _pendingSignup;
-    if (details == null) {
-      authError = 'Signup has expired. Please start again.';
-      return false;
-    }
-    try {
-      if (details['verification_method'] == 'email') {
-        await supabase.auth.resend(
-          type: OtpType.signup,
-          email: details['email'] as String,
-        );
-      } else {
-        authError = 'Please restart signup and choose a verification method.';
-        return false;
-      }
-      return true;
-    } catch (e) {
-      debugPrint('Resend signup verification failed: $e');
+      debugPrint('Account registration failed: $e');
       authError = e is PhoneAuthException ? e.message : _friendlyAuthError(e);
       return false;
     }
@@ -2076,25 +1987,7 @@ class AppState extends ChangeNotifier {
       'First name': 'Prénom',
       'Last name': 'Nom',
       'Confirm password': 'Confirmer le mot de passe',
-      'At least 8 characters.': 'Au moins 8 caractères.',
-      'Choose a password with at least 8 characters.':
-          'Choisissez un mot de passe de 8 caractères minimum.',
-      'Use at least 8 characters.': 'Utilisez au moins 8 caractères.',
-      'Verify account with': 'Vérifier le compte avec',
-      'Email code': 'Code par e-mail',
-
-      'Verify your account': 'Vérifiez votre compte',
-      'Enter your verification code': 'Entrez votre code de vérification',
-      'We sent a six-digit code to':
-          'Nous avons envoyé un code à six chiffres à',
-      'If you do not receive it, check the address or number and try again.':
-          'Si vous ne le recevez pas, vérifiez l’adresse ou le numéro et réessayez.',
-      '6-digit verification code': 'Code de vérification à 6 chiffres',
-      'Enter the 6-digit verification code.':
-          'Entrez le code de vérification à 6 chiffres.',
-      'VERIFY AND CREATE ACCOUNT': 'VÉRIFIER ET CRÉER LE COMPTE',
-      'A new verification code has been sent.':
-          'Un nouveau code de vérification a été envoyé.',
+      'Choose a password.': 'Choisissez un mot de passe.',
       'Please enter a valid email address.':
           'Veuillez entrer une adresse e-mail valide.',
       'CREATE CUSTOMER ACCOUNT': 'CRÉER LE COMPTE CLIENT',
@@ -2135,7 +2028,6 @@ class AppState extends ChangeNotifier {
       'CREATE SUPPLIER ACCOUNT': 'CRÉER LE COMPTE FOURNISSEUR',
       'Please select at least one item category.':
           "Veuillez sélectionner au moins une catégorie d'articles.",
-      'Passwords do not match.': 'Les mots de passe ne correspondent pas.',
       'Your trusted technician marketplace.':
           'Votre plateforme de techniciens de confiance.',
       'Find technicians, buy tools and equipment, and get your problems solved.':
@@ -2456,8 +2348,6 @@ class AppState extends ChangeNotifier {
           'Le code est invalide ou a expiré.',
       'Password changed. Please log in.':
           'Mot de passe modifié. Veuillez vous connecter.',
-      'Password must be at least 6 characters.':
-          'Le mot de passe doit contenir au moins 6 caractères.',
       'Name': 'Nom',
       'Please enter your email and password.':
           'Veuillez entrer votre e-mail et votre mot de passe.',
@@ -2469,8 +2359,6 @@ class AppState extends ChangeNotifier {
           'E-mail, numéro de téléphone ou mot de passe incorrect.',
       'Phone sign-in is not configured.':
           'La connexion par téléphone n’est pas configurée.',
-      'Please confirm your email first. Check your inbox.':
-          'Veuillez d’abord confirmer votre e-mail. Vérifiez votre boîte de réception.',
       'An account with this email already exists.':
           'Un compte avec cet e-mail existe déjà.',
       'An account with this email or phone number already exists.':
@@ -2482,12 +2370,6 @@ class AppState extends ChangeNotifier {
           'Impossible de terminer l’inscription. Veuillez réessayer.',
       'Signup has expired. Please start again.':
           'L’inscription a expiré. Veuillez recommencer.',
-      'Email verification is not enabled. Please contact support.':
-          'La vérification par e-mail n’est pas activée. Contactez le support.',
-      'Password must be at least 8 characters.':
-          'Le mot de passe doit comporter au moins 8 caractères.',
-      'Password is too weak. Use at least 6 characters.':
-          'Mot de passe trop faible. Utilisez au moins 6 caractères.',
       'Too many attempts. Please wait a moment and try again.':
           'Trop de tentatives. Veuillez patienter un instant et réessayer.',
       'No internet connection. Please check your network.':
@@ -2496,16 +2378,12 @@ class AppState extends ChangeNotifier {
           'Une erreur est survenue. Veuillez réessayer.',
       'Signup failed. Please try again.':
           "L'inscription a échoué. Veuillez réessayer.",
-      'Account created! Please confirm your email, then log in.':
-          'Compte créé ! Veuillez confirmer votre e-mail, puis vous connecter.',
       'SAVE': 'ENREGISTRER',
       'No activity yet.': 'Aucune activité pour le moment.',
       'New password (optional)': 'Nouveau mot de passe (facultatif)',
       'Profile updated successfully.': 'Profil mis à jour avec succès.',
       'Could not save your changes.':
           "Impossible d'enregistrer vos modifications.",
-      'Password must be at least 6 characters. ':
-          'Le mot de passe doit contenir au moins 6 caractères.',
       'Profile saved, but the password could not be changed.':
           "Profil enregistré, mais le mot de passe n'a pas pu être modifié.",
       'Electricity/Solar': 'Électricité/Solaire',
@@ -2513,6 +2391,10 @@ class AppState extends ChangeNotifier {
       'Phone Repairs/Electronics': 'Réparation de téléphones/Électronique',
     };
     final Map<String, String> additionalFrench = {
+      'Supabase could not save the new account. Check the project auth trigger and profiles table.':
+          'Supabase n’a pas pu enregistrer le nouveau compte. Vérifiez le déclencheur d’authentification et la table des profils du projet.',
+      'Supabase rejected this password because of its password settings. Set the minimum length to 6 and disable character requirements in Supabase Auth.':
+          'Supabase a refusé ce mot de passe à cause de ses paramètres. Réglez la longueur minimale sur 6 et désactivez les exigences de caractères dans Supabase Auth.',
       'Page unavailable': 'Page indisponible',
       'The requested page could not be found.':
           'La page demandée est introuvable.',
@@ -2761,11 +2643,6 @@ class AppState extends ChangeNotifier {
           'Saisissez un numéro de téléphone camerounais valide.',
       'Enter a valid additional phone number.':
           'Saisissez un numéro de téléphone supplémentaire valide.',
-      'Add at least one uppercase letter.':
-          'Ajoutez au moins une lettre majuscule.',
-      'Add at least one lowercase letter.':
-          'Ajoutez au moins une lettre minuscule.',
-      'Add at least one number.': 'Ajoutez au moins un chiffre.',
       'Could not update notification status. Please try again.':
           'Impossible de mettre à jour la notification. Veuillez réessayer.',
       'The checkout service returned an invalid response.':

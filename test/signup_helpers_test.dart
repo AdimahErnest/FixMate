@@ -16,21 +16,17 @@ void main() {
   });
 
   group('signup validation', () {
-    test('accepts a valid contact and password with eight characters', () {
+    test('accepts a valid contact and any password', () {
       expect(
         validateSignupFields(
           name: 'FixMate customer',
           email: 'customer@example.com',
           phone: '+237 677 12 34 56',
-          password: 'FixMate2026',
-          confirmPassword: 'FixMate2026',
         ),
         isNull,
       );
       expect(isValidSignupEmail(' person@example.com '), isTrue);
       expect(isValidSignupEmail('missing-domain'), isFalse);
-      expect(isValidSignupCode('123456'), isTrue);
-      expect(isValidSignupCode('12345'), isFalse);
     });
 
     group('signup location validation', () {
@@ -61,33 +57,23 @@ void main() {
       });
     });
 
-    test('requires eight characters and matching passwords', () {
+    test('allows any password and validates only other signup fields', () {
       expect(
         validateSignupFields(
           name: 'Customer',
           email: 'invalid-email',
           phone: '677123456',
-          password: 'weak',
-          confirmPassword: 'different',
         ),
         'Please enter a valid email address.',
       );
-      expect(isStrongSignupPassword('Customers1'), isTrue);
-      expect(validateSignupPassword(
-        password: 'Password1',
-        confirmPassword: 'Customers1',
-      ), 'Passwords do not match.');
-      expect(isStrongSignupPassword('lowercase'), isFalse);
-      expect(isStrongSignupPassword('12345678'), isFalse);
-      expect(isStrongSignupPassword('Abcdefgh'), isFalse);
-      expect(validateStrongSignupPassword('abcdefghij'), 'Add at least one uppercase letter.');
-      expect(validateStrongSignupPassword('ABCDEFGHIJ'), 'Add at least one lowercase letter.');
-      expect(validateStrongSignupPassword('Abcdefghi'), 'Add at least one number.');
-      expect(isStrongSignupPassword('1234567'), isFalse);
-      expect(validateSignupPassword(
-        password: 'Password1',
-        confirmPassword: 'Password1',
-      ), isNull);
+      expect(
+        validateSignupFields(
+          name: 'Customer',
+          email: 'customer@example.com',
+          phone: '677123456',
+        ),
+        isNull,
+      );
     });
   });
 

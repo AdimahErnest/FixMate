@@ -7,8 +7,6 @@ import '../theme.dart';
 import '../utils.dart';
 import 'common.dart';
 
-enum SignupVerificationMethod { email }
-
 bool isValidSignupEmail(String email) =>
     RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.trim());
 
@@ -16,8 +14,6 @@ String? validateSignupFields({
   required String name,
   required String email,
   required String phone,
-  required String password,
-  required String confirmPassword,
   String? additionalPhone,
 }) {
   if (name.trim().isEmpty) return 'Please enter your name.';
@@ -32,10 +28,6 @@ String? validateSignupFields({
       normalizeSignupPhone(additionalPhone) == null) {
     return 'Enter a valid additional phone number.';
   }
-  if (!isStrongSignupPassword(password)) {
-    return 'Use at least 8 characters.';
-  }
-  if (password != confirmPassword) return 'Passwords do not match.';
   return null;
 }
 
@@ -60,43 +52,6 @@ String? validateSignupContact({
   return null;
 }
 
-String? validateSignupPassword({
-  required String password,
-  required String confirmPassword,
-}) {
-  final passwordError = validateStrongSignupPassword(password);
-  if (passwordError != null) {
-    return passwordError;
-  }
-  if (password != confirmPassword) {
-    return 'Passwords do not match.';
-  }
-  return null;
-}
-
-bool isStrongSignupPassword(String password) {
-  return password.length >= 8 &&
-      password.contains(RegExp(r'[A-Z]')) &&
-      password.contains(RegExp(r'[a-z]')) &&
-      password.contains(RegExp(r'[0-9]'));
-}
-
-String? validateStrongSignupPassword(String password) {
-  if (password.length < 8) {
-    return 'Use at least 8 characters.';
-  }
-  if (!password.contains(RegExp(r'[A-Z]'))) {
-    return 'Add at least one uppercase letter.';
-  }
-  if (!password.contains(RegExp(r'[a-z]'))) {
-    return 'Add at least one lowercase letter.';
-  }
-  if (!password.contains(RegExp(r'[0-9]'))) {
-    return 'Add at least one number.';
-  }
-  return null;
-}
-
 String? validateSignupLocation({
   required String? region,
   required String? town,
@@ -111,8 +66,6 @@ String? validateSignupLocation({
 }
 
 bool isValidRecoveryCode(String code) => RegExp(r'^\d{6,8}$').hasMatch(code);
-
-bool isValidSignupCode(String code) => RegExp(r'^\d{6}$').hasMatch(code);
 
 String? normalizeSignupPhone(String value) {
   var digits = value.replaceAll(RegExp(r'\D'), '');
@@ -369,7 +322,6 @@ class PasswordField extends StatelessWidget {
     return _PasswordFieldInput(
       label: label,
       controller: controller,
-      helperText: t('At least 8 characters.'),
       errorText: errorText == null ? null : t(errorText!),
       onChanged: onChanged,
     );
@@ -379,14 +331,12 @@ class PasswordField extends StatelessWidget {
 class _PasswordFieldInput extends StatefulWidget {
   final String label;
   final TextEditingController? controller;
-  final String helperText;
   final String? errorText;
   final ValueChanged<String>? onChanged;
 
   const _PasswordFieldInput({
     required this.label,
     required this.controller,
-    required this.helperText,
     required this.errorText,
     required this.onChanged,
   });
@@ -408,7 +358,6 @@ class _PasswordFieldInputState extends State<_PasswordFieldInput> {
       decoration: InputDecoration(
         labelText: widget.label,
         prefixIcon: const Icon(Icons.lock_outline),
-        helperText: widget.helperText,
         errorText: widget.errorText,
         suffixIcon: IconButton(
           tooltip: obscure ? 'Show password' : 'Hide password',
@@ -484,52 +433,6 @@ class _SignupSearchableChoiceChipsState
               );
             }).toList(),
           ),
-      ],
-    );
-  }
-}
-
-class SignupVerificationSelector extends StatelessWidget {
-  final SignupVerificationMethod value;
-  final ValueChanged<SignupVerificationMethod> onChanged;
-
-  const SignupVerificationSelector({
-    super.key,
-    required this.value,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.watch<AppState>().tr;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Text(
-            t('Verify account with'),
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-          ),
-        ),
-        RadioGroup<SignupVerificationMethod>(
-          groupValue: value,
-          onChanged: (selection) {
-            if (selection != null) onChanged(selection);
-          },
-          child: Column(
-            children: [
-              RadioListTile<SignupVerificationMethod>(
-                contentPadding: EdgeInsets.zero,
-                title: Text(t('Email code')),
-                value: SignupVerificationMethod.email,
-              ),
-
-            ],
-          ),
-        ),
       ],
     );
   }

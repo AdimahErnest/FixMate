@@ -244,10 +244,15 @@ class TechnicianCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                CircleAvatar(
-                  radius: 28,
-                  backgroundImage: image,
-                  child: image == null ? const Icon(Icons.person) : null,
+                GestureDetector(
+                  onTap: image == null
+                      ? null
+                      : () => showImagePreview(context, image),
+                  child: CircleAvatar(
+                    radius: 28,
+                    backgroundImage: image,
+                    child: image == null ? const Icon(Icons.person) : null,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -370,9 +375,12 @@ class _TechnicianProfilePageState extends State<TechnicianProfilePage> {
   bool sending = false;
 
   TechnicianData get tech {
-    final current = context.read<AppState>().technicianList.where(
-      (technician) => technician.id == widget.technician.id,
-    );
+    final id = widget.technician.id;
+    if (id == null) return widget.technician;
+
+    final current = context.read<AppState>().technicianList.where((technician) {
+      return technician.id == id;
+    });
     return current.isEmpty ? widget.technician : current.first;
   }
 
@@ -449,12 +457,7 @@ class _TechnicianProfilePageState extends State<TechnicianProfilePage> {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final t = state.tr;
-    final currentTechnician = state.technicianList.where(
-      (technician) => technician.id == widget.technician.id,
-    );
-    final displayedTech = currentTechnician.isEmpty
-        ? widget.technician
-        : currentTechnician.first;
+    final displayedTech = tech;
     final image = displayedTech.image;
     final ratingText = displayedTech.rating > 0
         ? '${displayedTech.rating.toStringAsFixed(1)} (${displayedTech.ratingCount}) ★'
@@ -471,12 +474,17 @@ class _TechnicianProfilePageState extends State<TechnicianProfilePage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Center(
-              child: CircleAvatar(
-                radius: 46,
-                backgroundImage: image,
-                child: image == null
-                    ? const Icon(Icons.person, size: 46)
-                    : null,
+              child: GestureDetector(
+                onTap: image == null
+                    ? null
+                    : () => showImagePreview(context, image),
+                child: CircleAvatar(
+                  radius: 46,
+                  backgroundImage: image,
+                  child: image == null
+                      ? const Icon(Icons.person, size: 46)
+                      : null,
+                ),
               ),
             ),
             const SizedBox(height: 14),

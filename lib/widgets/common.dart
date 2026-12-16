@@ -7,6 +7,41 @@ import '../app_state.dart';
 import '../theme.dart';
 import '../utils.dart';
 
+Future<void> showImagePreview(BuildContext context, ImageProvider image) =>
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(20),
+        child: Stack(
+          alignment: Alignment.topRight,
+          children: [
+            Center(
+              child: InteractiveViewer(
+                minScale: 0.75,
+                maxScale: 4,
+                child: Image(
+                  image: image,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => const Icon(
+                    Icons.broken_image_outlined,
+                    color: Colors.white,
+                    size: 64,
+                  ),
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: context.read<AppState>().tr('Close'),
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(Icons.close, color: Colors.white),
+            ),
+          ],
+        ),
+      ),
+    );
+
 class GlassPanel extends StatelessWidget {
   final Widget child;
   final BorderRadius borderRadius;

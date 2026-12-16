@@ -166,6 +166,27 @@ class AppState extends ChangeNotifier {
       final activeTechnicianIds = activeRows
           .map((row) => row['provider_id'] as String)
           .toSet();
+      final technicianImages = <String, String>{};
+      if (activeTechnicianIds.isNotEmpty) {
+        try {
+          final imageRows = await supabase.rpc(
+            'get_public_business_profile_images',
+            params: {
+              'p_provider_ids': activeTechnicianIds.toList(),
+              'p_role': 'Technician',
+            },
+          );
+          for (final row in imageRows) {
+            final id = row['provider_id'] as String?;
+            final url = row['profile_image_url'] as String?;
+            if (id != null && url != null && url.isNotEmpty) {
+              technicianImages[id] = url;
+            }
+          }
+        } catch (e) {
+          debugPrint('Load technician profile images error: $e');
+        }
+      }
 
       try {
         final presenceRows = await supabase
@@ -183,9 +204,10 @@ class AppState extends ChangeNotifier {
       for (final row in rows.where(
         (row) => activeTechnicianIds.contains(row['id']),
       )) {
+        final id = row['id'] as String?;
         loaded.add(
           TechnicianData(
-            id: row['id'] as String?,
+            id: id,
             name: (row['name'] as String?) ?? 'Technician',
             services: List<String>.from(row['services'] ?? const []),
             region: (row['region'] as String?) ?? '',
@@ -194,7 +216,9 @@ class AppState extends ChangeNotifier {
             jobs: (row['jobs'] as num?)?.toInt() ?? 0,
             certified: false,
             imagePath: '',
-            imageUrl: row['image_url'] as String?,
+            imageUrl:
+                (id == null ? null : technicianImages[id]) ??
+                row['image_url'] as String?,
           ),
         );
       }
@@ -430,6 +454,27 @@ class AppState extends ChangeNotifier {
       final activeSupplierIds = activeSupplierRows
           .map((row) => row['provider_id'] as String)
           .toSet();
+      final supplierProfileImages = <String, String>{};
+      if (activeSupplierIds.isNotEmpty) {
+        try {
+          final imageRows = await supabase.rpc(
+            'get_public_business_profile_images',
+            params: {
+              'p_provider_ids': activeSupplierIds.toList(),
+              'p_role': 'Supplier',
+            },
+          );
+          for (final row in imageRows) {
+            final id = row['provider_id'] as String?;
+            final url = row['profile_image_url'] as String?;
+            if (id != null && url != null && url.isNotEmpty) {
+              supplierProfileImages[id] = url;
+            }
+          }
+        } catch (e) {
+          debugPrint('Load supplier profile images error: $e');
+        }
+      }
 
       final productGallery = <String, List<String>>{};
       final listedProductIds = <String>{};
@@ -475,13 +520,17 @@ class AppState extends ChangeNotifier {
           ),
         };
         final category = (row['category'] as String?) ?? '';
+        final supplierId = row['supplier_id'] as String?;
         loaded.add(
           Product(
             id: row['id'] as String?,
-            supplierId: row['supplier_id'] as String?,
+            supplierId: supplierId,
             name: (row['name'] as String?) ?? '',
             price: double.tryParse('${row['price']}') ?? 0,
             supplierName: (row['supplier_name'] as String?) ?? 'Supplier',
+            supplierImageUrl: supplierId == null
+                ? null
+                : supplierProfileImages[supplierId],
             supplierCertified: (row['supplier_certified'] as bool?) ?? false,
             category: category,
             description: (row['description'] as String?) ?? '',
@@ -525,6 +574,7 @@ class AppState extends ChangeNotifier {
             name: product.name,
             price: product.price,
             supplierName: product.supplierName,
+            supplierImageUrl: product.supplierImageUrl,
             supplierCertified: product.supplierCertified,
             category: product.category,
             description: product.description,
@@ -1804,28 +1854,65 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> uploadProfileImageSupabase(Uint8List bytes) async {
+  Future<void> uploadProfileImageSupabase(
+    Uint8List bytes, {
+    required String contentType,
+  }) async {
+    final user = supabase.auth.currentUser;
+    if (user == null) {
+      throw StateError('Sign in to update your profile picture.');
+    }
+    final path = '${user.id}/profile.jpg';
+    await supabase.storage
+        .from('profile-images')
+        .uploadBinary(
+          path,
+          bytes,
+          fileOptions: FileOptions(contentType: contentType, upsert: true),
+        );
+    final url =
+        '${supabase.storage.from('profile-images').getPublicUrl(path)}?v=${DateTime.now().millisecondsSinceEpoch}';
+    profileImageUrl = url;
+    profileImageBytes = bytes;
+    notifyListeners();
+    final updatedProfile = await supabase
+        .from('profiles')
+        .update({'profile_image_url': url})
+        .eq('id', user.id)
+        .select('id')
+        .maybeSingle();
+    if (updatedProfile == null) {
+      throw StateError('Your profile record could not be updated.');
+    }
+  }
+
+  Future<bool> removeProfileImageSupabase() async {
+    final user = supabase.auth.currentUser;
+    if (user == null) {
+      throw StateError('Sign in to remove your profile picture.');
+    }
+
+    final updatedProfile = await supabase
+        .from('profiles')
+        .update({'profile_image_url': null})
+        .eq('id', user.id)
+        .select('id')
+        .maybeSingle();
+    if (updatedProfile == null) {
+      throw StateError('Your profile record could not be updated.');
+    }
+    profileImageUrl = null;
+    profileImageBytes = null;
+    notifyListeners();
+
     try {
-      final user = supabase.auth.currentUser;
-      if (user == null) return;
-      final path = '${user.id}/profile.jpg';
-      await supabase.storage
-          .from('profile-images')
-          .uploadBinary(
-            path,
-            bytes,
-            fileOptions: const FileOptions(upsert: true),
-          );
-      final url = supabase.storage.from('profile-images').getPublicUrl(path);
-      await supabase
-          .from('profiles')
-          .update({'profile_image_url': url})
-          .eq('id', user.id);
-      profileImageUrl = url;
-      profileImageBytes = bytes;
-      notifyListeners();
-    } catch (e) {
-      debugPrint('Upload error: $e');
+      await supabase.storage.from('profile-images').remove([
+        '${user.id}/profile.jpg',
+      ]);
+      return true;
+    } catch (error) {
+      debugPrint('Profile picture storage cleanup failed: $error');
+      return false;
     }
   }
 
@@ -2133,6 +2220,15 @@ class AppState extends ChangeNotifier {
       'Choose profile picture': 'Choisir une photo de profil',
       'Choose from device': 'Choisir depuis l appareil',
       'Take a photo': 'Prendre une photo',
+      'Remove profile picture': 'Supprimer la photo de profil',
+      'Profile picture removed.': 'Photo de profil supprimée.',
+      'Profile picture removed, but its stored file could not be deleted.':
+          'La photo de profil a été supprimée, mais son fichier n’a pas pu être effacé.',
+      'Could not update profile picture.':
+          'Impossible de mettre à jour la photo de profil.',
+      'Could not remove profile picture.':
+          'Impossible de supprimer la photo de profil.',
+      'Close': 'Fermer',
       'Light mode': 'Mode clair',
       'Dark mode': 'Mode sombre',
       'Language': 'Langue',
@@ -2916,6 +3012,7 @@ class Product {
   final String name;
   final double price;
   final String supplierName;
+  final String? supplierImageUrl;
   final bool supplierCertified;
   final String category;
   final String description;
@@ -2934,6 +3031,7 @@ class Product {
     required this.name,
     required this.price,
     this.supplierName = 'FixMate Supplies',
+    this.supplierImageUrl,
     this.supplierCertified = false,
     this.category = '',
     this.description = '',

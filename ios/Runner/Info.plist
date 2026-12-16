@@ -27,7 +27,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Choose product photos to display in the FixMate marketplace.</string>
+	<string>Choose product or profile photos to use in FixMate.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo to use as your FixMate profile picture.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

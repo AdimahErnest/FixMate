@@ -72,4 +72,36 @@ void main() {
     expect(find.text('Serving a customer'), findsNothing);
     expect(find.text('Available now'), findsNothing);
   });
+
+  testWidgets('demo technician cards open their own profile', (tester) async {
+    final state = AppState()..technicianList = technicians.take(2).toList();
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: state,
+        child: MaterialApp(
+          home: Scaffold(
+            body: ListView(
+              children: [
+                for (final technician in state.technicianList)
+                  TechnicianCard(technician: technician),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.widgetWithText(OutlinedButton, 'VIEW PROFILE').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Philippe Njoya'), findsWidgets);
+    expect(find.text('Jean Michel Mbarga'), findsNothing);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(OutlinedButton, 'VIEW PROFILE').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Jean Michel Mbarga'), findsWidgets);
+    expect(find.text('Philippe Njoya'), findsNothing);
+  });
 }

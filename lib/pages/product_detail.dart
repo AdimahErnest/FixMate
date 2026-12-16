@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../app_state.dart';
 import '../theme.dart';
+import '../widgets/common.dart';
 
 class ProductDetailPage extends StatefulWidget {
   final Product product;
@@ -203,9 +204,25 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    const Icon(
-                      Icons.storefront_outlined,
-                      color: FixMateTheme.gold,
+                    GestureDetector(
+                      onTap: product.supplierImageUrl == null
+                          ? null
+                          : () => showImagePreview(
+                              context,
+                              NetworkImage(product.supplierImageUrl!),
+                            ),
+                      child: CircleAvatar(
+                        radius: 20,
+                        backgroundImage: product.supplierImageUrl == null
+                            ? null
+                            : NetworkImage(product.supplierImageUrl!),
+                        child: product.supplierImageUrl == null
+                            ? const Icon(
+                                Icons.storefront_outlined,
+                                color: FixMateTheme.gold,
+                              )
+                            : null,
+                      ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(child: Text(product.supplierName)),

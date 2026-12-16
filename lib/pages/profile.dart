@@ -26,23 +26,19 @@ class ProfilePage extends StatelessWidget {
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
-            state.profileImageBytes == null
-                ? CircleAvatar(
-                    radius: 45,
-                    backgroundColor: FixMateTheme.gold,
-                    backgroundImage: state.profileImage,
-                    child: state.profileImage == null
-                        ? const Icon(
-                            Icons.person,
-                            size: 48,
-                            color: Colors.white,
-                          )
-                        : null,
-                  )
-                : CircleAvatar(
-                    radius: 45,
-                    backgroundImage: MemoryImage(state.profileImageBytes!),
-                  ),
+            GestureDetector(
+              onTap: state.profileImage == null
+                  ? null
+                  : () => showImagePreview(context, state.profileImage!),
+              child: CircleAvatar(
+                radius: 45,
+                backgroundColor: FixMateTheme.gold,
+                backgroundImage: state.profileImage,
+                child: state.profileImage == null
+                    ? const Icon(Icons.person, size: 48, color: Colors.white)
+                    : null,
+              ),
+            ),
 
             const SizedBox(height: 12),
 
@@ -249,6 +245,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
   late final TextEditingController locationController;
   final passwordController = TextEditingController();
   bool showPhotoOptions = false;
+  bool showPassword = false;
   bool saving = false;
 
   @override
@@ -272,18 +269,55 @@ class _EditProfilePageState extends State<EditProfilePage> {
   }
 
   Future<void> pickProfileImage(ImageSource source) async {
-    final image = await ImagePicker().pickImage(
-      source: source,
-      maxWidth: 800,
-      imageQuality: 80,
-    );
-    if (!mounted || image == null) return;
-
-    final bytes = await image.readAsBytes();
-    if (!mounted) return;
-
     setState(() => showPhotoOptions = false);
-    await context.read<AppState>().uploadProfileImageSupabase(bytes);
+    try {
+      final image = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 800,
+        imageQuality: 80,
+        preferredCameraDevice: CameraDevice.front,
+      );
+      if (!mounted || image == null) return;
+
+      final bytes = await image.readAsBytes();
+      if (!mounted) return;
+
+      await context.read<AppState>().uploadProfileImageSupabase(
+        bytes,
+        contentType: image.mimeType ?? 'image/jpeg',
+      );
+    } catch (error) {
+      debugPrint('Select profile picture failed: $error');
+      if (mounted) {
+        showMessage(
+          context.read<AppState>().tr('Could not update profile picture.'),
+        );
+      }
+    }
+  }
+
+  Future<void> removeProfileImage() async {
+    setState(() => showPhotoOptions = false);
+    try {
+      final storageCleaned = await context
+          .read<AppState>()
+          .removeProfileImageSupabase();
+      if (!mounted) return;
+      showMessage(
+        context.read<AppState>().tr(
+          storageCleaned
+              ? 'Profile picture removed.'
+              : 'Profile picture removed, but its stored file could not be deleted.',
+        ),
+      );
+    } catch (error) {
+      debugPrint('Remove profile picture failed: $error');
+      if (mounted) {
+        showMessage(
+          context.read<AppState>().tr('Could not remove profile picture.'),
+        );
+      }
+    }
   }
 
   void showMessage(String text) {
@@ -339,12 +373,20 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 Stack(
                   children: [
                     Consumer<AppState>(
-                      builder: (context, state, _) => CircleAvatar(
-                        radius: 48,
-                        backgroundImage: state.profileImage,
-                        child: state.profileImage == null
-                            ? const Icon(Icons.person, size: 48)
-                            : null,
+                      builder: (context, state, _) => GestureDetector(
+                        onTap: state.profileImage == null
+                            ? null
+                            : () => showImagePreview(
+                                context,
+                                state.profileImage!,
+                              ),
+                        child: CircleAvatar(
+                          radius: 48,
+                          backgroundImage: state.profileImage,
+                          child: state.profileImage == null
+                              ? const Icon(Icons.person, size: 48)
+                              : null,
+                        ),
                       ),
                     ),
                     Positioned(
@@ -390,6 +432,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
                               title: Text(t('Take a photo')),
                               onTap: () => pickProfileImage(ImageSource.camera),
                             ),
+                            ListTile(
+                              dense: true,
+                              leading: const Icon(Icons.delete_outline),
+                              title: Text(t('Remove profile picture')),
+                              onTap: removeProfileImage,
+                            ),
                           ],
                         ),
                       ),
@@ -427,9 +475,16 @@ class _EditProfilePageState extends State<EditProfilePage> {
           const SizedBox(height: 14),
           TextField(
             controller: passwordController,
-            obscureText: true,
+            obscureText: !showPassword,
             decoration: InputDecoration(
               labelText: t('New password (optional)'),
+              suffixIcon: IconButton(
+                tooltip: t(showPassword ? 'Hide password' : 'Show password'),
+                onPressed: () => setState(() => showPassword = !showPassword),
+                icon: Icon(
+                  showPassword ? Icons.visibility_off : Icons.visibility,
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 18),

@@ -486,6 +486,27 @@ class ProductCard extends StatelessWidget {
                     const SizedBox(height: 5),
                     Row(
                       children: [
+                        GestureDetector(
+                          onTap: product.supplierImageUrl == null
+                              ? null
+                              : () => showImagePreview(
+                                  context,
+                                  NetworkImage(product.supplierImageUrl!),
+                                ),
+                          child: CircleAvatar(
+                            radius: 15,
+                            backgroundImage: product.supplierImageUrl == null
+                                ? null
+                                : NetworkImage(product.supplierImageUrl!),
+                            child: product.supplierImageUrl == null
+                                ? const Icon(
+                                    Icons.storefront_outlined,
+                                    size: 17,
+                                  )
+                                : null,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
                         Flexible(child: Text(product.supplierName)),
                         if (product.supplierCertified) ...[
                           const SizedBox(width: 4),

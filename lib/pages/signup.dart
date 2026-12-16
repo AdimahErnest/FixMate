@@ -88,6 +88,7 @@ class _CustomerSignupPageState extends State<CustomerSignupPage> {
   final phone = TextEditingController();
   final email = TextEditingController();
   final password = TextEditingController();
+  final passwordConfirmation = TextEditingController();
   String? selectedRegion;
   String? selectedTown;
   int step = 0;
@@ -135,12 +136,24 @@ class _CustomerSignupPageState extends State<CustomerSignupPage> {
     phone.dispose();
     email.dispose();
     password.dispose();
+    passwordConfirmation.dispose();
     super.dispose();
   }
 
   Future<void> register() async {
     final state = context.read<AppState>();
     if (submitting) return;
+    final passwordErrors = validateSignupPasswordFields(
+      password: password.text,
+      confirmation: passwordConfirmation.text,
+    );
+    if (passwordErrors.isNotEmpty) {
+      setState(() {
+        errors = passwordErrors;
+        submitError = null;
+      });
+      return;
+    }
     setState(() {
       submitting = true;
       submitError = null;
@@ -262,7 +275,16 @@ class _CustomerSignupPageState extends State<CustomerSignupPage> {
             label: t('Password'),
             controller: password,
             errorText: errors['password'],
-            onChanged: (_) => setState(() => errors.remove('password')),
+            onChanged: (_) => setState(() {
+              errors.remove('password');
+              errors.remove('confirmPassword');
+            }),
+          ),
+          PasswordField(
+            label: t('Confirm password'),
+            controller: passwordConfirmation,
+            errorText: errors['confirmPassword'],
+            onChanged: (_) => setState(() => errors.remove('confirmPassword')),
           ),
           Card(
             child: Padding(
@@ -304,6 +326,7 @@ class _TechnicianSignupPageState extends State<TechnicianSignupPage> {
   final phone = TextEditingController();
   final email = TextEditingController();
   final password = TextEditingController();
+  final passwordConfirmation = TextEditingController();
 
   final Set<String> selectedServices = {};
   String? selectedRegion;
@@ -379,12 +402,24 @@ class _TechnicianSignupPageState extends State<TechnicianSignupPage> {
     phone.dispose();
     email.dispose();
     password.dispose();
+    passwordConfirmation.dispose();
     super.dispose();
   }
 
   Future<void> register() async {
     final state = context.read<AppState>();
     if (submitting) return;
+    final passwordErrors = validateSignupPasswordFields(
+      password: password.text,
+      confirmation: passwordConfirmation.text,
+    );
+    if (passwordErrors.isNotEmpty) {
+      setState(() {
+        errors = passwordErrors;
+        submitError = null;
+      });
+      return;
+    }
     setState(() {
       submitting = true;
       submitError = null;
@@ -556,7 +591,16 @@ class _TechnicianSignupPageState extends State<TechnicianSignupPage> {
             label: t('Password'),
             controller: password,
             errorText: errors['password'],
-            onChanged: (_) => setState(() => errors.remove('password')),
+            onChanged: (_) => setState(() {
+              errors.remove('password');
+              errors.remove('confirmPassword');
+            }),
+          ),
+          PasswordField(
+            label: t('Confirm password'),
+            controller: passwordConfirmation,
+            errorText: errors['confirmPassword'],
+            onChanged: (_) => setState(() => errors.remove('confirmPassword')),
           ),
           Card(
             child: Padding(
@@ -598,6 +642,7 @@ class SupplierSignupPage extends StatefulWidget {
 
 class _SupplierSignupPageState extends State<SupplierSignupPage> {
   final password = TextEditingController();
+  final passwordConfirmation = TextEditingController();
   final company = TextEditingController();
   final email = TextEditingController();
   final phone = TextEditingController();
@@ -678,6 +723,7 @@ class _SupplierSignupPageState extends State<SupplierSignupPage> {
   @override
   void dispose() {
     password.dispose();
+    passwordConfirmation.dispose();
     company.dispose();
     email.dispose();
     phone.dispose();
@@ -688,6 +734,17 @@ class _SupplierSignupPageState extends State<SupplierSignupPage> {
   Future<void> register() async {
     final state = context.read<AppState>();
     if (submitting) return;
+    final passwordErrors = validateSignupPasswordFields(
+      password: password.text,
+      confirmation: passwordConfirmation.text,
+    );
+    if (passwordErrors.isNotEmpty) {
+      setState(() {
+        errors = passwordErrors;
+        submitError = null;
+      });
+      return;
+    }
     setState(() {
       submitting = true;
       submitError = null;
@@ -855,7 +912,16 @@ class _SupplierSignupPageState extends State<SupplierSignupPage> {
             label: t('Password'),
             controller: password,
             errorText: errors['password'],
-            onChanged: (_) => setState(() => errors.remove('password')),
+            onChanged: (_) => setState(() {
+              errors.remove('password');
+              errors.remove('confirmPassword');
+            }),
+          ),
+          PasswordField(
+            label: t('Confirm password'),
+            controller: passwordConfirmation,
+            errorText: errors['confirmPassword'],
+            onChanged: (_) => setState(() => errors.remove('confirmPassword')),
           ),
           Card(
             child: Padding(

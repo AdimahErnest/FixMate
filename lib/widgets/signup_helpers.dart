@@ -10,6 +10,17 @@ import 'common.dart';
 bool isValidSignupEmail(String email) =>
     RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.trim());
 
+Map<String, String> validateSignupPasswordFields({
+  required String password,
+  required String confirmation,
+}) {
+  if (password.isEmpty) return {'password': 'Please enter your password.'};
+  if (password != confirmation) {
+    return {'confirmPassword': 'Passwords do not match.'};
+  }
+  return {};
+}
+
 String? validateSignupFields({
   required String name,
   required String email,

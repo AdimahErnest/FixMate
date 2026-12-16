@@ -1987,6 +1987,7 @@ class AppState extends ChangeNotifier {
       'First name': 'Prénom',
       'Last name': 'Nom',
       'Confirm password': 'Confirmer le mot de passe',
+      'Passwords do not match.': 'Les mots de passe ne correspondent pas.',
       'Choose a password.': 'Choisissez un mot de passe.',
       'Please enter a valid email address.':
           'Veuillez entrer une adresse e-mail valide.',

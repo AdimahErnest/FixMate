@@ -75,6 +75,26 @@ void main() {
         isNull,
       );
     });
+
+    test('requires a non-empty password and matching confirmation', () {
+      expect(validateSignupPasswordFields(password: '', confirmation: ''), {
+        'password': 'Please enter your password.',
+      });
+      expect(
+        validateSignupPasswordFields(
+          password: 'anything',
+          confirmation: 'different',
+        ),
+        {'confirmPassword': 'Passwords do not match.'},
+      );
+      expect(
+        validateSignupPasswordFields(
+          password: 'anything',
+          confirmation: 'anything',
+        ),
+        isEmpty,
+      );
+    });
   });
 
   group('password recovery code validation', () {
